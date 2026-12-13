@@ -1,6 +1,6 @@
 import type { Activity, Exercise, Session, SessionSet, TargetUnit, UserPreferences } from "@/types";
 import { computeRecovery, statusForLoad, type MuscleRecovery, type RecoveryStatus } from "@/lib/recovery";
-import { computeProgression } from "@/hooks/usePreviousPerformance";
+import { computeProgression } from "@/lib/progression";
 import { DEFAULT_BAND_LEVEL, effectiveWeight, unitForLoadType } from "@/lib/load";
 import { canDoWith } from "@/lib/equipment";
 import { getMuscleGroupLabel } from "@/lib/muscleGroups";
@@ -21,6 +21,8 @@ export interface PlanItem {
 export interface SessionPlan {
   items: PlanItem[];
   targetMinutes: number;
+  /** Changed by hand since it was built: the reason then stays the calculated one (no Gemini rewording). */
+  edited?: boolean;
 }
 
 export interface PlanData {
@@ -102,18 +104,30 @@ export function planContext(data: PlanData): PlanContext {
     history,
     recentIds,
     recovery: computeRecovery({ ...data, now }),
-    secondsPerSet: secondsPerSet(completed),
+    secondsPerSet: secondsPerSet(completed, data.sets),
     warmupId,
     poolIds: (data.prefs.anchorExerciseIds ?? []).filter((id) => usable(id) !== null && id !== warmupId),
   };
 }
 
-/** Median seconds per logged Set over the last 10 completed Sessions; 95 s until there's history. */
-export function secondsPerSet(completed: Session[]): number {
+/**
+ * Median seconds per Set over the last 10 completed Sessions; 95 s until there's history. Timed Sets (e.g. the
+ * Warm-up) are taken out with their logged seconds, since a plan counts those by their own seconds.
+ */
+export function secondsPerSet(completed: Session[], sets: SessionSet[] = []): number {
+  const bySession = new Map<number, SessionSet[]>();
+  for (const set of sets) bySession.set(set.sessionId, [...(bySession.get(set.sessionId) ?? []), set]);
   const samples = completed
     .filter((s) => s.setsCompleted > 0)
     .slice(0, SECONDS_SAMPLE)
-    .map((s) => (new Date(s.completedAt!).getTime() - new Date(s.startedAt).getTime()) / 1000 / s.setsCompleted)
+    .map((s) => {
+      const logged = bySession.get(s.id!) ?? [];
+      const timed = logged.filter((x) => x.targetUnit === "s");
+      const timedSeconds = timed.reduce((sum, x) => sum + (x.actualWeight ?? 0), 0);
+      const count = logged.length ? logged.length - timed.length : s.setsCompleted;
+      const seconds = (new Date(s.completedAt!).getTime() - new Date(s.startedAt).getTime()) / 1000 - timedSeconds;
+      return count > 0 ? seconds / count : 0;
+    })
     .filter((x) => x > 0)
     .sort((a, b) => a - b);
   if (samples.length === 0) return DEFAULT_SECONDS_PER_SET;
@@ -125,7 +139,17 @@ export function secondsPerSet(completed: Session[]): number {
 function performances(ctx: PlanContext, exercise: Exercise): Performance[] {
   const unit = unitForLoadType(exercise.loadType);
   return (ctx.history.get(exercise.id!) ?? [])
-    .map((p) => ({ ...p, sets: p.sets.filter((s) => s.targetUnit === unit) }))
+    .map((p) => ({
+      ...p,
+      // Bodyweight Sets from before v1.4.0 carry body mass (ADR 0004): read them as unloaded, like everywhere else.
+      sets: p.sets
+        .filter((s) => s.targetUnit === unit)
+        .map((s) => ({
+          ...s,
+          targetWeight: effectiveWeight(exercise.loadType, unit, s.targetWeight),
+          actualWeight: effectiveWeight(exercise.loadType, unit, s.actualWeight),
+        })),
+    }))
     .filter((p) => p.sets.length > 0);
 }
 
@@ -226,14 +250,18 @@ export function buildPlan(ctx: PlanContext, targetMinutes: number, opts: { keepA
 
   let budget = targetMinutes * 60 - items.reduce((sum, item) => sum + itemSeconds(ctx, item), 0);
   const avoid = new Set(opts.avoid);
+  const tooLong = new Set<number>();
   for (;;) {
-    let pool = rotationCandidates(ctx, taken).filter((e) => !avoid.has(e.id!));
-    if (pool.length === 0) pool = rotationCandidates(ctx, taken);
+    let pool = rotationCandidates(ctx, taken).filter((e) => !avoid.has(e.id!) && !tooLong.has(e.id!));
+    if (pool.length === 0) pool = rotationCandidates(ctx, taken).filter((e) => !tooLong.has(e.id!));
     const best = pool.sort((a, b) => readiness(b, loads) - readiness(a, loads) || lastDone(ctx, a.id!).localeCompare(lastDone(ctx, b.id!)))[0];
     if (!best) break;
     const item = planItem(ctx, best, "rotating");
     const seconds = itemSeconds(ctx, item);
-    if (seconds > budget) break;
+    if (seconds > budget) {
+      tooLong.add(best.id!); // a shorter one may still fit
+      continue;
+    }
     budget -= seconds;
     push(best, "rotating");
   }
@@ -271,14 +299,15 @@ function similarity(a: Record<string, number>, b: Record<string, number>): numbe
 
 /** A saved draft with unusable items (missing, archived, "don't suggest" in rotation) swapped for their best alternative. */
 export function repairPlan(ctx: PlanContext, plan: SessionPlan): SessionPlan {
-  let repaired = plan;
+  // Indices stay those of `plan` throughout; dropped items are filtered out once at the end.
+  const items: (PlanItem | null)[] = [...plan.items];
   plan.items.forEach((item, index) => {
     const e = ctx.byId.get(item.exerciseId);
     if (e && !e.archivedAt && !(item.role === "rotating" && e.noSuggest)) return;
-    const [alt] = alternatives(ctx, repaired, index);
-    repaired = { ...repaired, items: repaired.items.map((it, i) => (i === index ? alt ?? null : it)).filter((it): it is PlanItem => !!it) };
+    const current = { ...plan, items: items.map((it, i) => it ?? plan.items[i]) };
+    items[index] = alternatives(ctx, current, index)[0] ?? null;
   });
-  return repaired;
+  return { ...plan, items: items.filter((it): it is PlanItem => !!it) };
 }
 
 /** Plan minutes from the learned time per Set. */

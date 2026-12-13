@@ -56,7 +56,8 @@ export function useSessionPlan() {
     const calculated = describePlan(ctx, plan);
     const key = `planReason:${plan.items.map((i) => i.exerciseId).join(",")}`;
     const cached = sessionStorage.getItem(key);
-    const askAi = gemini.isConfigured() && !cached && plan.items.length > 0;
+    // Only a plan the app built gets reworded; after hand edits the calculated reason is the truthful one.
+    const askAi = gemini.isConfigured() && !cached && !plan.edited && plan.items.length > 0;
     setReason({ text: cached ?? calculated, loading: askAi });
     if (!askAi) return;
     let cancelled = false;
@@ -90,7 +91,7 @@ export function useSessionPlan() {
 
   const replace = (index: number, item: PlanItem | null) => {
     if (!plan) return;
-    commit({ ...plan, items: plan.items.map((it, i) => (i === index ? item : it)).filter((it): it is PlanItem => !!it) });
+    commit({ ...plan, edited: true, items: plan.items.map((it, i) => (i === index ? item : it)).filter((it): it is PlanItem => !!it) });
   };
 
   const anchorsOf = (p: SessionPlan) => p.items.filter((i) => i.role === "anchor").map((i) => i.exerciseId);
@@ -107,7 +108,7 @@ export function useSessionPlan() {
     swap: (index: number, item: PlanItem) => replace(index, item),
     remove: (index: number) => replace(index, null),
     add: (exercise: Exercise) => {
-      if (ctx && plan) commit({ ...plan, items: [...plan.items, planItem(ctx, exercise, "rotating")] });
+      if (ctx && plan) commit({ ...plan, edited: true, items: [...plan.items, planItem(ctx, exercise, "rotating")] });
     },
     rebuild: () => {
       if (ctx && plan) commit(buildPlan(ctx, plan.targetMinutes, { keepAnchors: anchorsOf(plan), avoid: plan.items.filter((i) => i.role === "rotating").map((i) => i.exerciseId) }));
@@ -124,7 +125,7 @@ export function useSessionPlan() {
       await db.updateExercise({ ...e, noSuggest: true });
       const c = await loadContext();
       setCtx(c);
-      commit(repairPlan(c, plan));
+      commit({ ...repairPlan(c, plan), edited: true });
     },
     /** Gemini proposes a new Exercise for a rotating slot; it's added to the library and swapped in. */
     suggestNew: async (index: number) => {
@@ -142,7 +143,7 @@ export function useSessionPlan() {
         const id = await db.createExercise({ name, ...rest });
         const c = await loadContext();
         setCtx(c);
-        commit({ ...plan, items: plan.items.map((it, i) => (i === index ? planItem(c, c.byId.get(id)!, it.role) : it)) });
+        commit({ ...plan, edited: true, items: plan.items.map((it, i) => (i === index ? planItem(c, c.byId.get(id)!, it.role) : it)) });
       } catch (e) {
         setAiError((e as Error).message);
       }

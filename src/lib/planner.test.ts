@@ -158,3 +158,59 @@ describe("draft", () => {
     for (const id of ids(first, "rotating")) expect(ids(second, "rotating")).not.toContain(id);
   });
 });
+
+describe("review fixes (planty, v1.8.1)", () => {
+  /** Push-Ups (bodyweight, id 10) Sessions: `weight` as logged (old ones carry body mass), reps per Set. */
+  const pushUps = (id: number, daysAgo: number, weight: number | null, reps: number) => {
+    const h = session(id, daysAgo, [10]);
+    for (const s of h.sets) Object.assign(s, { targetWeight: weight, actualWeight: weight, targetReps: reps, actualReps: reps });
+    return h;
+  };
+
+  it("old body-mass Sets don't make a bodyweight Exercise plateau forever", () => {
+    const h = [pushUps(1, 30, 72, 12), pushUps(2, 20, null, 13), pushUps(3, 10, null, 14), pushUps(4, 5, null, 15)];
+    expect(plateau(planContext(data(h)), 10)).toBeNull();
+  });
+
+  it("a bodyweight Exercise last logged with body mass progresses by reps", () => {
+    const ctx = planContext(data([pushUps(1, 10, 72, 12), pushUps(2, 5, 72, 12)]));
+    expect(planItem(ctx, exercises[5], "rotating")).toMatchObject({ targetReps: 13, targetWeight: null });
+  });
+
+  it("repairs two broken items even when the first has no alternative", () => {
+    // Pool of exactly the 2 planned Anchors: an archived Anchor has nothing to swap in and is dropped.
+    const p = { ...prefs, anchorExerciseIds: [2, 4] };
+    const ctx = planContext(data([], { prefs: p }));
+    const plan = buildPlan(ctx, 30);
+    const rotating = ids(plan, "rotating");
+    const broken = exercises.map((e) => (e.id === 2 ? { ...e, archivedAt: "x" } : e.id === rotating[0] ? { ...e, noSuggest: true } : e));
+    const repaired = repairPlan(planContext(data([], { prefs: p, exercises: broken })), plan);
+    expect(ids(repaired, "anchor")).toEqual([4]);
+    expect(ids(repaired, "rotating")).not.toContain(rotating[0]);
+    for (const id of rotating.slice(1)) expect(ids(repaired, "rotating")).toContain(id); // nothing good vanished
+    expect(repaired.items).toHaveLength(plan.items.length - 1);
+  });
+
+  it("skips a rotating pick that doesn't fit and takes a shorter one", () => {
+    // Only Plank (5 Sets last time, done longest ago: the top pick) and Curls (3 Sets) can rotate.
+    const plank = session(1, 30, [12]);
+    plank.sets.push({ ...plank.sets[0], id: 9991, setNumber: 4 }, { ...plank.sets[0], id: 9992, setNumber: 5 });
+    for (const set of plank.sets) Object.assign(set, { targetUnit: "s", targetWeight: 30, actualWeight: 30, targetReps: 1, actualReps: 1 });
+    const library = exercises.filter((e) => [2, 4, 12, 14].includes(e.id!));
+    const h = [plank, session(2, 25, [14]), session(3, 10, [2, 4]), session(4, 5, [2, 4])];
+    const ctx = { ...planContext(data(h, { exercises: library, prefs: { ...prefs, warmupExerciseId: null, anchorExerciseIds: [2, 4] } })), secondsPerSet: 95 };
+    // 15 min − 2 Anchors × 3 × 95 s leaves 330 s: Plank needs 475, Curls 285.
+    expect(ids(buildPlan(ctx, 15), "rotating")).toEqual([14]);
+  });
+
+  it("time per Set leaves out timed Sets and their seconds", () => {
+    // 25 min: a 5-minute Rope Skipping Set plus 20 Sets of 60 s.
+    const h = session(1, 1, [2]);
+    const s = { ...h.session, startedAt: iso(NOW - DAY - 25 * 60000), completedAt: iso(NOW - DAY), setsCompleted: 21 };
+    const sets = [
+      { ...h.sets[0], targetUnit: "s" as const, actualWeight: 300 },
+      ...Array.from({ length: 20 }, (_, i) => ({ ...h.sets[0], id: 500 + i })),
+    ];
+    expect(secondsPerSet([s], sets)).toBe(60);
+  });
+});

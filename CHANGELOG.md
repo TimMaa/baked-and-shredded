@@ -4,6 +4,14 @@ What changed in each release of Baked & Shredded, written for the person using i
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-13
+
+### Fixed
+- Bodyweight Anchors no longer show "No progress in 3 sessions" forever because of old entries logged with body mass, and they now progress by reps.
+- Planned sessions fill the target time better: a long exercise that doesn't fit is skipped for a shorter one, and timed sets like the warm-up no longer skew the time per set.
+- A saved plan with two exercises you've removed from the library is repaired correctly; before, a good exercise could disappear instead.
+- After you change the plan by hand, its reason updates right away instead of waiting for AI.
+
 ## [1.8.0] - 2026-12-13
 
 ### Added
@@ -111,7 +119,8 @@ Back up before updating: this version converts your data once (see Settings → 
 
 First versioned release.
 
-[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.8.1...HEAD
+[1.8.1]: https://github.com/TimMaa/baked-and-shredded/compare/v1.8.0...v1.8.1
 [1.8.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.6.1...v1.7.0
 [1.6.1]: https://github.com/TimMaa/baked-and-shredded/compare/v1.6.0...v1.6.1

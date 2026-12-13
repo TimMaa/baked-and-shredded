@@ -54,8 +54,8 @@ Gemini doesn't build the plan. It writes the one-line reason, and on request ("s
 ## Implementation notes (#22)
 
 - The planner is pure (`lib/planner.ts`); `useSessionPlan` loads data, keeps the draft and starts the plan. Today and Train share both.
-- Rotation never picks a pool Anchor, and stops when the next pick doesn't fit the time left. It doesn't relax the "not in the last 2 Sessions" rule to fill time.
+- Rotation never picks a pool Anchor, and skips a pick that doesn't fit the time left for the next one that does (v1.8.1). It doesn't relax the "not in the last 2 Sessions" rule to fill time.
 - No available equipment set means no filter (`canDoWith`), so a fresh install and the existing data get full plans.
 - A Session ended without Sets is deleted for saved Workouts too, not only built ones: an empty Session only skewed Completion Rates. A discarded plan comes back as today's draft, edits included.
-- The Gemini reason is cached per plan for the browser session, so each edit costs at most one call.
+- Gemini rewords only a plan the app built (first build, Rebuild, target time), cached for the browser session. After hand edits the calculated reason shows (v1.8.1).
 - Changing the Warm-up, Anchors or equipment in Settings drops today's draft.

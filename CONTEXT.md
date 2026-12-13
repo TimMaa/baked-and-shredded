@@ -30,7 +30,7 @@ An Exercise from the user's Anchor pool (4 by default, 3–6), meant to get prog
 Any other Exercise in a Session Plan. Chosen by the freshest muscles (counting the planned Warm-up and Anchors as already done), none from the last 2 Sessions, least recently done first (never-done Exercises included). Pool Anchors are never picked for rotation. An Exercise marked "don't suggest" is never picked, but can still be added by hand or used in Workouts.
 
 **Time per Set**:
-The median of (Session duration ÷ Sets logged) over the last 10 completed Sessions, 95 s until there's history. Sizes a Session Plan to its target time (20, 30 or 45 min); a timed Warm-up counts with its own seconds.
+The median of (Session duration minus timed Sets' seconds) ÷ non-timed Sets over the last 10 completed Sessions, 95 s until there's history. Sizes a Session Plan to its target time (20, 30 or 45 min); a timed Warm-up counts with its own seconds.
 
 **Plateau**:
 An Anchor whose last 3 Performances never beat its best before them (load first, then reps; seconds for timed). The plan card says so until the hint is dismissed or a new Performance is logged.
