@@ -6,7 +6,7 @@ const H = 3600000;
 const NOW = Date.parse("2026-12-13T12:00:00Z");
 
 const exercise = (id: number, focusAreas: Record<string, number>): Exercise => ({
-  id, name: `ex${id}`, description: null, tip: null, focusAreas, equipment: null, unilateral: false, createdAt: "", archivedAt: null,
+  id, name: `ex${id}`, description: null, tip: null, focusAreas, equipment: null, unilateral: false, loadType: "weighted", createdAt: "", archivedAt: null,
 });
 const squat = exercise(1, { Quads: 5, Glutes: 3 });
 const calfRaise = exercise(2, { Calves: 5, Quads: 1 });

@@ -26,6 +26,13 @@ _Avoid_: deleted exercise (one with history is never truly deleted)
 **Unilateral Exercise**:
 An Exercise worked one side at a time (e.g. single-arm row, single-leg deadlift, dead bug), marked by a persisted boolean property on the Exercise. Set via manual toggle, single-exercise AI Classification, or Workout Generation — all three share the same judgment about whether an exercise is unilateral.
 
+**Load type**:
+How an Exercise is loaded: *weighted* (kg), *bodyweight* (reps only, no weight), *band* (a Band level) or *timed* (seconds). Set on every Exercise by AI Classification, Workout Generation or by hand. It decides the default unit of new Workout Exercises, whether a weight field shows, how loads read and how progression is suggested. A Set keeps the unit it was logged with, even if the load type changes later.
+_Avoid_: unit (the unit belongs to a Workout Exercise or Set; the load type belongs to the Exercise)
+
+**Band level**:
+A resistance band's strength on a scale of 5: Extra light, Light, Medium, Heavy, Extra heavy. Stored as 1-5 in the weight field of Workout Exercises and Sets with unit "band". Band progression moves one level up after hitting the target twice, then adds reps at Extra heavy.
+
 **Equipment**:
 Free-text tags on an Exercise describing what's needed to perform it (e.g. "dumbbell", "bench"). Also stored as a user preference (available equipment) to steer AI-assisted exercise selection.
 

@@ -8,7 +8,8 @@ import { cn, toLocalDateKey } from "@/lib/utils";
 import { Trash2, ChevronDown, ChevronUp, Trophy, Calendar } from "lucide-react";
 import * as db from "@/lib/db";
 import { ALL_MUSCLE_GROUPS, getMuscleGroupLabel } from "@/lib/muscleGroups";
-import type { SessionSet, Exercise } from "@/types";
+import type { SessionSet, Exercise, LoadType } from "@/types";
+import { formatSet } from "@/lib/load";
 
 const ranges: { value: DateRange; label: string }[] = [
   { value: "all", label: "All time" },
@@ -121,7 +122,7 @@ export function HistoryPage() {
   const [range, setRange] = useState<DateRange>("30");
   const { sessions, workoutAnalytics, exerciseAnalytics, loading, removeSession } = useHistory(range);
   const [expandedId, setExpandedId] = useState<number | null>(null);
-  const [expandedSets, setExpandedSets] = useState<(SessionSet & { exerciseName: string })[]>([]);
+  const [expandedSets, setExpandedSets] = useState<(SessionSet & { exerciseName: string; loadType?: LoadType })[]>([]);
   const [personalRecords, setPersonalRecords] = useState<PersonalRecordDisplay[]>([]);
   const [weeklyVolumes, setWeeklyVolumes] = useState<WeeklyVolume[]>([]);
 
@@ -146,7 +147,7 @@ export function HistoryPage() {
         const date = sessionDateMap.get(set.sessionId);
         if (!date) continue;
 
-        if (set.targetUnit === "kg" && set.actualWeight != null) {
+        if (set.targetUnit === "kg" && ex.loadType === "weighted" && set.actualWeight != null) {
           const key = `weight-${set.exerciseId}`;
           const existing = prMap.get(key);
           if (!existing || set.actualWeight > existing.value) {
@@ -214,10 +215,10 @@ export function HistoryPage() {
     }
     const sets = await db.getSessionSets(sessionId);
     const allExercises = await db.getAllExercises();
-    const exerciseMap = new Map(allExercises.map((e) => [e.id!, e.name]));
+    const exerciseMap = new Map(allExercises.map((e) => [e.id!, e]));
     const enriched = sets
       .sort((a, b) => a.setNumber - b.setNumber)
-      .map((s) => ({ ...s, exerciseName: exerciseMap.get(s.exerciseId) || "Unknown" }));
+      .map((s) => ({ ...s, exerciseName: exerciseMap.get(s.exerciseId)?.name || "Unknown", loadType: exerciseMap.get(s.exerciseId)?.loadType }));
     setExpandedSets(enriched);
     setExpandedId(sessionId);
   };
@@ -374,7 +375,7 @@ export function HistoryPage() {
                   {expandedId === s.sessionId && expandedSets.length > 0 && (
                     <div className="mt-3 border-t pt-3 space-y-2">
                       {Object.entries(
-                        expandedSets.reduce<Record<string, (SessionSet & { exerciseName: string })[]>>(
+                        expandedSets.reduce<Record<string, (SessionSet & { exerciseName: string; loadType?: LoadType })[]>>(
                           (acc, set) => {
                             const key = set.exerciseName;
                             if (!acc[key]) acc[key] = [];
@@ -391,9 +392,7 @@ export function HistoryPage() {
                               <div key={set.id} className="flex items-center gap-2 text-xs">
                                 <span className="text-muted-foreground w-10">Set {set.setNumber}</span>
                                 <span className="tabular-nums">
-                                  {set.targetUnit === "s"
-                                    ? `${set.actualWeight}s`
-                                    : `${set.actualReps} reps${set.actualWeight ? ` @ ${set.actualWeight}kg` : ""}`}
+                                  {formatSet(set.targetUnit, set.actualReps, set.actualWeight, set.loadType)}
                                 </span>
                                 {set.status === "expected" ? (
                                   <Badge className="bg-success/20 text-success text-[10px] px-1 py-0">ok</Badge>

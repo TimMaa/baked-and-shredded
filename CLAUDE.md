@@ -52,7 +52,7 @@ src/
   components/
     ui/                 shadcn components (generated, don't hand-edit)
     layout/             AppShell, BottomNav
-    workouts/           MuscleGroupSelector, MuscleGroupCoverage, ExerciseSelector
+    workouts/           MuscleGroupSelector, MuscleGroupCoverage, ExerciseSelector, LoadInput (kg/s number or band level)
     sessions/           SessionStopwatch
 
   hooks/
@@ -69,6 +69,7 @@ src/
     muscleGroups.ts     13 muscle groups, 25-point budget, rating utilities
     recovery.ts         computeRecovery(): per-muscle fatigue from Sets + Activities (decay model, thresholds)
     recommendation.ts   rankWorkouts()/loadRankedWorkouts(): Workout Recommendation (ADR 0003)
+    load.ts             Load type: formatLoad()/formatSet() (the one place loads become text), band levels, normalizeLoadData() for the v5 migration and import (ADR 0004)
     dataTransfer.ts     Export/import all data as JSON
     utils.ts            cn() (clsx + tailwind-merge)
 

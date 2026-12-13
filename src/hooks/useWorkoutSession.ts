@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from "react";
-import type { WorkoutExercise, SessionSet, Session } from "@/types";
+import type { WorkoutExercise, SessionSet, Session, LoadType, TargetUnit } from "@/types";
 import * as db from "@/lib/db";
+import { effectiveWeight } from "@/lib/load";
 
 interface ExerciseProgress {
   exerciseId: number;
@@ -10,8 +11,9 @@ interface ExerciseProgress {
   completedSets: number;
   targetReps: number;
   targetWeight: number | null;
-  targetUnit: "kg" | "s";
+  targetUnit: TargetUnit;
   unilateral: boolean;
+  loadType: LoadType;
 }
 
 interface ActiveSet {
@@ -21,8 +23,9 @@ interface ActiveSet {
   setNumber: number;
   targetReps: number;
   targetWeight: number | null;
-  targetUnit: "kg" | "s";
+  targetUnit: TargetUnit;
   unilateral: boolean;
+  loadType: LoadType;
 }
 
 function computeNextSet(
@@ -44,6 +47,7 @@ function computeNextSet(
       targetWeight: current.targetWeight,
       targetUnit: current.targetUnit,
       unilateral: current.unilateral,
+      loadType: current.loadType,
     };
   }
 
@@ -60,6 +64,7 @@ function computeNextSet(
     targetWeight: next.targetWeight,
     targetUnit: next.targetUnit,
     unilateral: next.unilateral,
+    loadType: next.loadType,
   };
 }
 
@@ -78,7 +83,7 @@ async function hydrateSession(session: Session): Promise<HydratedSession> {
   const sets = await db.getSessionSets(session.id!);
 
   const exerciseMap = new Map(
-    allExercises.map((e) => [e.id!, { name: e.name, unilateral: e.unilateral ?? false }])
+    allExercises.map((e) => [e.id!, { name: e.name, unilateral: e.unilateral ?? false, loadType: e.loadType }])
   );
 
   const progress: ExerciseProgress[] = wes.map((we) => {
@@ -92,9 +97,10 @@ async function hydrateSession(session: Session): Promise<HydratedSession> {
       totalSets: we.sets,
       completedSets: completedCount,
       targetReps: we.targetReps,
-      targetWeight: we.targetWeight,
+      targetWeight: effectiveWeight(exerciseMap.get(we.exerciseId)?.loadType, we.targetUnit, we.targetWeight),
       targetUnit: we.targetUnit,
       unilateral: exerciseMap.get(we.exerciseId)?.unilateral ?? false,
+      loadType: exerciseMap.get(we.exerciseId)?.loadType ?? "weighted",
     };
   });
 
@@ -189,7 +195,7 @@ export function useWorkoutSession() {
   const startSession = useCallback(
     async (
       workoutId: number,
-      workoutExercises: (WorkoutExercise & { exerciseName: string; unilateral: boolean })[]
+      workoutExercises: (WorkoutExercise & { exerciseName: string; unilateral: boolean; loadType: LoadType })[]
     ) => {
       const total = workoutExercises.reduce((sum, we) => sum + we.sets, 0);
       const result = await db.createSession(workoutId, total);
@@ -213,9 +219,10 @@ export function useWorkoutSession() {
         totalSets: we.sets,
         completedSets: 0,
         targetReps: we.targetReps,
-        targetWeight: we.targetWeight,
+        targetWeight: effectiveWeight(we.loadType, we.targetUnit, we.targetWeight),
         targetUnit: we.targetUnit,
         unilateral: we.unilateral,
+        loadType: we.loadType,
       }));
       setExerciseProgress(progress);
 
@@ -325,6 +332,7 @@ export function useWorkoutSession() {
         targetWeight: ep.targetWeight,
         targetUnit: ep.targetUnit,
         unilateral: ep.unilateral,
+        loadType: ep.loadType,
       });
     },
     [exerciseProgress]

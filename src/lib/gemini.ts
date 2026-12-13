@@ -1,6 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import { ALL_MUSCLE_GROUPS } from "@/lib/muscleGroups";
-import type { MuscleRatings } from "@/types";
+import type { LoadType, MuscleRatings, TargetUnit } from "@/types";
+import { loadTypeFromName } from "@/lib/load";
 
 const API_KEY = import.meta.env.VITE_GEMINI_API_KEY as string;
 
@@ -10,6 +11,15 @@ function getClient() {
 
 export function isConfigured(): boolean {
   return !!API_KEY;
+}
+
+const LOAD_TYPES: LoadType[] = ["weighted", "bodyweight", "band", "timed"];
+const LOAD_TYPE_INSTRUCTION =
+  'Set "loadType" to "weighted" (external load like dumbbells, kettlebells, barbells), "bodyweight" (no added load, progressed by reps), "band" (resistance band) or "timed" (held or done for a duration, e.g. plank, rope skipping).';
+
+/** Validates Gemini's loadType at runtime; an invalid answer falls back to the name heuristic. */
+function parseLoadType(value: unknown, name: string): LoadType {
+  return LOAD_TYPES.includes(value as LoadType) ? (value as LoadType) : loadTypeFromName(name);
 }
 
 const UNILATERAL_INSTRUCTION =
@@ -22,6 +32,7 @@ export interface ExerciseClassification {
   tip: string;
   focusAreas: MuscleRatings;
   unilateral: boolean;
+  loadType: LoadType;
 }
 
 export async function classifyExercise(name: string): Promise<ExerciseClassification> {
@@ -39,23 +50,25 @@ export async function classifyExercise(name: string): Promise<ExerciseClassifica
   "description": "One sentence describing the exercise and its primary benefit",
   "tip": "One practical execution tip for correct form",
   "focusAreas": { "Chest": 0, "Back": 0, ... },
-  "unilateral": false
+  "unilateral": false,
+  "loadType": "weighted"
 }
 
 focusAreas must include ALL of these muscle groups: ${muscleList}
 Rate each muscle group 0-5 (0=not involved, 5=primary mover).
 The total of all ratings should not exceed 25.
 Be accurate about which muscles are primary movers vs stabilizers.
-${UNILATERAL_INSTRUCTION}`,
+${UNILATERAL_INSTRUCTION}
+${LOAD_TYPE_INSTRUCTION}`,
       },
     ],
   });
 
   const text = (interaction.output_text ?? "").trim();
-  return parseClassification(text);
+  return parseClassification(text, name);
 }
 
-function parseClassification(text: string): ExerciseClassification {
+function parseClassification(text: string, name: string): ExerciseClassification {
   const jsonStr = text.replace(/^```(?:json)?\s*/, "").replace(/\s*```$/, "");
   const parsed = JSON.parse(jsonStr);
 
@@ -70,6 +83,7 @@ function parseClassification(text: string): ExerciseClassification {
     tip: parsed.tip || "",
     focusAreas,
     unilateral: parsed.unilateral === true,
+    loadType: parseLoadType(parsed.loadType, name),
   };
 }
 
@@ -82,6 +96,7 @@ export interface BulkAnalysisResult {
     tip: string;
     focusAreas: MuscleRatings;
     unilateral: boolean;
+    loadType: LoadType;
   }[];
 }
 
@@ -102,11 +117,12 @@ Exercises:
 ${exercises.map((e) => `- "${e.name}"`).join("\n")}
 
 Return ONLY a JSON object (no markdown, no code fences, no explanation):
-{"exercises":[{"name":"<exact name>","description":"One sentence describing the exercise","tip":"One practical form tip","focusAreas":{"Chest":0,"Back":0,...},"unilateral":false}]}
+{"exercises":[{"name":"<exact name>","description":"One sentence describing the exercise","tip":"One practical form tip","focusAreas":{"Chest":0,"Back":0,...},"unilateral":false,"loadType":"weighted"}]}
 
 focusAreas must include ALL of these muscle groups: ${muscleList}
 Rate each 0-5 (0=not involved, 5=primary mover). Total per exercise should not exceed 25.
 ${UNILATERAL_INSTRUCTION}
+${LOAD_TYPE_INSTRUCTION}
 Use the EXACT exercise names as given above.`,
       },
     ],
@@ -131,6 +147,7 @@ Use the EXACT exercise names as given above.`,
         tip: ex.tip || "",
         focusAreas,
         unilateral: ex.unilateral === true,
+        loadType: parseLoadType(ex.loadType, ex.name || ""),
       };
     }),
   };
@@ -185,11 +202,12 @@ export interface GeneratedWorkoutExercise {
     focusAreas: MuscleRatings;
     equipment: string[] | null;
     unilateral: boolean;
+    loadType: LoadType;
   };
   sets: number;
   targetReps: number;
   targetWeight: number | null;
-  targetUnit: "kg" | "s";
+  targetUnit: TargetUnit;
 }
 
 export interface GeneratedWorkout {
@@ -204,6 +222,7 @@ interface BuilderInput {
     id: number;
     name: string;
     muscleGroups: string[];
+    loadType?: LoadType;
     recentWeightKg?: number | null;
     bestWeightKg?: number | null;
   }[];
@@ -220,7 +239,7 @@ ${input.availableExercises.map((e) => {
   const hist = e.recentWeightKg != null || e.bestWeightKg != null
     ? ` [logged weight — recent: ${e.recentWeightKg ?? "none"}kg, best: ${e.bestWeightKg ?? "none"}kg]`
     : "";
-  return `- ID ${e.id}: "${e.name}" (${e.muscleGroups.join(", ")})${hist}`;
+  return `- ID ${e.id}: "${e.name}" (${e.muscleGroups.join(", ")})${e.loadType ? ` load: ${e.loadType}` : ""}${hist}`;
 }).join("\n")}`
     : "The user has no exercises yet — create all exercises fresh using newExercise.";
 
@@ -245,7 +264,7 @@ Return ONLY a JSON object (no markdown, no code fences):
   "description": "One sentence describing the workout focus",
   "exercises": [
     { "existingId": 42, "sets": 3, "targetReps": 10, "targetWeight": 20, "targetUnit": "kg" },
-    { "newExercise": { "name": "Exercise Name", "description": "One sentence what it works", "tip": "One form cue", "focusAreas": { "Chest": 0, "Back": 0, ... }, "equipment": ["dumbbell"], "unilateral": false }, "sets": 3, "targetReps": 10, "targetWeight": 20, "targetUnit": "kg" }
+    { "newExercise": { "name": "Exercise Name", "description": "One sentence what it works", "tip": "One form cue", "focusAreas": { "Chest": 0, "Back": 0, ... }, "equipment": ["dumbbell"], "unilateral": false, "loadType": "weighted" }, "sets": 3, "targetReps": 10, "targetWeight": 20, "targetUnit": "kg" }
   ]
 }
 
@@ -256,13 +275,15 @@ Rules:
 - For newExercise.focusAreas: include ALL these muscle groups rated 0-5: ${muscleList}
 - For newExercise.equipment: list required equipment as short strings (e.g. ["dumbbell", "bench"]), or null for bodyweight-only
 - For newExercise.unilateral: true if the exercise works one side/limb at a time (e.g. single-arm row, single-leg RDL), false otherwise
-- Use targetUnit "s" for timed exercises (planks, holds), "kg" for everything else
+- For newExercise.loadType: ${LOAD_TYPE_INSTRUCTION.replace('Set "loadType" to ', "")}
+- targetUnit: "s" for timed exercises, "band" for resistance band exercises, "kg" for weighted and bodyweight exercises
 - For timed exercises: targetReps should be 1, targetWeight is the time in seconds
+- For band exercises: targetWeight is the band level 1-5 (1 extra light, 2 light, 3 medium, 4 heavy, 5 extra heavy)
 - targetWeight guidance (give a real number whenever you reasonably can — null should be rare):
   - If the exercise library above shows a logged weight for this exercise, anchor your estimate to it (use their recent working weight, or progress slightly beyond it if the request implies progression)
   - Otherwise, estimate a conservative starting weight based on typical loads for the movement and any experience signal in the user's request (e.g. "beginner"/"first time" → light; "advanced"/"experienced" → heavier); default to a light, beginner-safe estimate when experience is unclear
-  - For pure bodyweight exercises with no added load, set targetWeight to 0 (not null)
-  - Only use null when no reasonable estimate is possible at all (e.g. a genuinely unfamiliar or ambiguous movement)
+  - For bodyweight exercises (no added load), set targetWeight to null
+  - For weighted exercises, only use null when no reasonable estimate is possible at all
 - Order exercises logically (compound first, isolation last)`,
       },
     ],
@@ -281,8 +302,11 @@ Rules:
       const base = {
         sets: Number(e.sets) || 3,
         targetReps: Number(e.targetReps) || 10,
-        targetWeight: e.targetWeight != null ? Number(e.targetWeight) : null,
-        targetUnit: (e.targetUnit === "s" ? "s" : "kg") as "kg" | "s",
+        targetUnit: (e.targetUnit === "s" || e.targetUnit === "band" ? e.targetUnit : "kg") as TargetUnit,
+        targetWeight:
+          e.targetUnit === "band"
+            ? Math.min(5, Math.max(1, Math.round(Number(e.targetWeight) || 3)))
+            : e.targetWeight != null && Number.isFinite(Number(e.targetWeight)) ? Number(e.targetWeight) : null,
       };
 
       if (e.existingId && validIds.has(e.existingId)) {
@@ -303,6 +327,7 @@ Rules:
             focusAreas: fa,
             equipment: Array.isArray(e.newExercise.equipment) ? e.newExercise.equipment : null,
             unilateral: e.newExercise.unilateral === true,
+            loadType: parseLoadType(e.newExercise.loadType, String(e.newExercise.name)),
           },
         };
       }

@@ -4,6 +4,21 @@ What changed in each release of Baked & Shredded, written for the person using i
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-13
+
+Back up before updating: this version converts your data once (see Settings → Back up).
+
+### Added
+- Every exercise has a load type: weighted, bodyweight, band or timed. It's shown in the library and can be changed in the exercise form. AI fills it in for new exercises, and existing ones are sorted automatically from what you've logged.
+- Resistance bands: pick one of five levels, Extra light to Extra heavy, in the workout editor and during a session. When you hit your target twice, the next level is suggested.
+
+### Changed
+- Bodyweight exercises show "Bodyweight" instead of your body weight or "No target weight", and don't ask for a weight. Past entries are kept.
+- History, personal records and exercise details show each set in its own unit. Best weight only counts weighted exercises.
+
+### Fixed
+- "Last done" counts calendar days, so a workout from yesterday evening says "yesterday" this morning.
+
 ## [1.3.0] - 2026-12-13
 
 ### Changed
@@ -43,7 +58,8 @@ What changed in each release of Baked & Shredded, written for the person using i
 
 First versioned release.
 
-[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/TimMaa/baked-and-shredded/compare/v1.1.0...v1.1.1

@@ -7,10 +7,11 @@ import { ArrowLeft, TrendingUp, TrendingDown, Minus } from "lucide-react";
 import * as db from "@/lib/db";
 import { getMuscleGroupLabel, ratedMuscleGroups } from "@/lib/muscleGroups";
 import type { Exercise, SessionSet } from "@/types";
+import { formatSet } from "@/lib/load";
 
 interface SessionPerformance {
   date: string;
-  sets: { setNumber: number; reps: number; weight: number | null }[];
+  sets: { setNumber: number; reps: number; weight: number | null; label: string }[];
   maxWeight: number | null;
   totalReps: number;
   totalVolume: number;
@@ -48,7 +49,9 @@ export function ExerciseDrilldownPage() {
         const mappedSets = sets.map((s) => ({
           setNumber: s.setNumber,
           reps: s.actualReps,
-          weight: s.actualWeight,
+          // Only weighted kg Sets count toward best weight and volume.
+          weight: s.targetUnit === "kg" && ex.loadType === "weighted" ? s.actualWeight : null,
+          label: formatSet(s.targetUnit, s.actualReps, s.actualWeight, ex.loadType),
         }));
         const weights = mappedSets.map((s) => s.weight).filter((w): w is number => w != null);
         const maxWeight = weights.length > 0 ? Math.max(...weights) : null;
@@ -198,7 +201,7 @@ export function ExerciseDrilldownPage() {
                       <div key={s.setNumber} className="flex items-center gap-2 text-xs">
                         <span className="text-muted-foreground w-10">Set {s.setNumber}</span>
                         <span className="tabular-nums">
-                          {s.weight != null ? `${s.reps} reps @ ${s.weight}kg` : `${s.reps} reps`}
+                          {s.label}
                         </span>
                       </div>
                     ))}

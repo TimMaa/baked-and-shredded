@@ -17,12 +17,14 @@ import {
 } from "@/components/ui/dialog";
 import { SessionStopwatch, formatStopwatchTime } from "@/components/sessions/SessionStopwatch";
 import * as db from "@/lib/db";
-import { formatTargetWeight, calendarDaysAgo } from "@/lib/utils";
-import type { Workout, WorkoutExercise, Exercise } from "@/types";
+import { calendarDaysAgo } from "@/lib/utils";
+import { formatLoad, formatSet } from "@/lib/load";
+import { LoadInput } from "@/components/workouts/LoadInput";
+import type { Workout, WorkoutExercise, Exercise, LoadType } from "@/types";
 import { Play, Square, Check, AlertTriangle, BarChart3, Shuffle, Sparkles, TrendingUp, Lightbulb } from "lucide-react";
 
 interface WorkoutOption extends Workout {
-  exercises: (WorkoutExercise & { exerciseName: string; exerciseTip: string | null; unilateral: boolean })[];
+  exercises: (WorkoutExercise & { exerciseName: string; exerciseTip: string | null; unilateral: boolean; loadType: LoadType })[];
   lastTrainedDaysAgo: number | null;
 }
 
@@ -85,6 +87,7 @@ export function ExecutePage() {
               exerciseName: ex?.name || "Unknown",
               exerciseTip: ex?.tip ?? null,
               unilateral: ex?.unilateral ?? false,
+              loadType: ex?.loadType ?? "weighted",
             };
           }),
         };
@@ -281,15 +284,15 @@ export function ExecutePage() {
               )}
             </div>
             <div className="flex justify-center gap-3">
-              <Badge variant="secondary">
-                {activeSet.targetUnit === "s"
-                  ? `${activeSet.targetWeight ?? 0}s`
-                  : `${activeSet.targetReps} reps`}
-              </Badge>
-              {activeSet.targetUnit === "kg" && (
-                <Badge variant={activeSet.targetWeight != null ? "secondary" : "outline"}>
-                  {formatTargetWeight(activeSet.targetWeight)}
-                </Badge>
+              {activeSet.targetUnit === "s" ? (
+                <Badge variant="secondary">{formatLoad("s", activeSet.targetWeight)}</Badge>
+              ) : (
+                <>
+                  <Badge variant="secondary">{activeSet.targetReps} reps</Badge>
+                  <Badge variant={formatLoad(activeSet.targetUnit, activeSet.targetWeight, activeSet.loadType) === "No target weight" ? "outline" : "secondary"}>
+                    {formatLoad(activeSet.targetUnit, activeSet.targetWeight, activeSet.loadType)}
+                  </Badge>
+                </>
               )}
             </div>
 
@@ -297,20 +300,13 @@ export function ExecutePage() {
               <div className="rounded-md border bg-muted/30 px-3 py-2 space-y-1">
                 {previous && (
                   <p className="text-xs text-muted-foreground">
-                    Last time: {previous.sets.map((s) =>
-                      activeSet.targetUnit === "s"
-                        ? `${s.actualWeight}s`
-                        : `${s.actualReps} reps${s.actualWeight != null ? ` @ ${s.actualWeight}kg` : ""}`
-                    ).join(", ")}
+                    Last time: {previous.sets.map((s) => formatSet(activeSet.targetUnit, s.actualReps, s.actualWeight, activeSet.loadType)).join(", ")}
                   </p>
                 )}
                 {suggestion && (
                   <p className="text-xs font-medium text-primary flex items-center gap-1">
                     <TrendingUp className="size-3" />
-                    Try: {activeSet.targetUnit === "s"
-                      ? `${suggestion.suggestedWeight}s`
-                      : `${suggestion.suggestedReps} reps${suggestion.suggestedWeight != null ? ` @ ${suggestion.suggestedWeight}kg` : ""}`
-                    }
+                    Try: {formatSet(activeSet.targetUnit, suggestion.suggestedReps, suggestion.suggestedWeight, activeSet.loadType)}
                     <span className="text-muted-foreground font-normal">— {suggestion.reason}</span>
                   </p>
                 )}
@@ -348,7 +344,7 @@ export function ExecutePage() {
 
             {showDeviation && (
               <div className="space-y-2 rounded-md border p-3">
-                {activeSet.targetUnit === "kg" && (
+                {activeSet.targetUnit !== "s" && (
                   <div>
                     <label className="text-xs text-muted-foreground">Actual Reps</label>
                     <Input
@@ -359,17 +355,19 @@ export function ExecutePage() {
                     />
                   </div>
                 )}
-                <div>
-                  <label className="text-xs text-muted-foreground">
-                    Actual {activeSet.targetUnit === "s" ? "Time (s)" : "Weight (kg)"}
-                  </label>
-                  <Input
-                    type="number"
-                    placeholder={activeSet.targetWeight != null ? String(activeSet.targetWeight) : ""}
-                    value={deviationWeight}
-                    onChange={(e) => setDeviationWeight(e.target.value)}
-                  />
-                </div>
+                {activeSet.loadType !== "bodyweight" && (
+                  <div>
+                    <label className="text-xs text-muted-foreground">
+                      Actual {activeSet.targetUnit === "s" ? "Time (s)" : activeSet.targetUnit === "band" ? "Band" : "Weight (kg)"}
+                    </label>
+                    <LoadInput
+                      unit={activeSet.targetUnit}
+                      placeholder={activeSet.targetWeight != null ? String(activeSet.targetWeight) : ""}
+                      value={deviationWeight}
+                      onChange={setDeviationWeight}
+                    />
+                  </div>
+                )}
                 <Button onClick={handleDeviation} className="w-full h-14 text-lg">
                   Save Deviation
                 </Button>

@@ -79,7 +79,7 @@ describe("createSession", () => {
 });
 
 const exerciseInput = (name: string) => ({
-  name, description: null, tip: null, focusAreas: {}, equipment: null, unilateral: false,
+  name, description: null, tip: null, focusAreas: {}, equipment: null, unilateral: false, loadType: "weighted" as const,
 });
 
 async function logCompletedSession(workoutId: number, workoutExerciseId: number, exerciseId: number, reps: number) {

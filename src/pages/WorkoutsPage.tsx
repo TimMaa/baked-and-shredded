@@ -9,7 +9,7 @@ import * as gemini from "@/lib/gemini";
 import * as db from "@/lib/db";
 import { calendarDaysAgo } from "@/lib/utils";
 import { ratedMuscleGroups } from "@/lib/muscleGroups";
-import type { Session } from "@/types";
+import type { Session, TargetUnit } from "@/types";
 import { Plus, Trash2, Sparkles, Loader2 } from "lucide-react";
 
 export function WorkoutsPage() {
@@ -67,8 +67,9 @@ export function WorkoutsPage() {
         id: e.id!,
         name: e.name,
         muscleGroups: ratedMuscleGroups(e.focusAreas),
-        recentWeightKg: recentWeightByExercise.get(e.id!)?.value ?? null,
-        bestWeightKg: bestWeightByExercise.get(e.id!) ?? null,
+        loadType: e.loadType,
+        recentWeightKg: e.loadType === "weighted" ? recentWeightByExercise.get(e.id!)?.value ?? null : null,
+        bestWeightKg: e.loadType === "weighted" ? bestWeightByExercise.get(e.id!) ?? null : null,
       }));
 
       const prefs = await db.getUserPreferences();
@@ -79,7 +80,7 @@ export function WorkoutsPage() {
         availableEquipment: prefs.availableEquipment || undefined,
       });
 
-      const resolvedExercises: { exerciseId: number; sets: number; targetReps: number; targetWeight: number | null; targetUnit: "kg" | "s" }[] = [];
+      const resolvedExercises: { exerciseId: number; sets: number; targetReps: number; targetWeight: number | null; targetUnit: TargetUnit }[] = [];
 
       for (const ex of result.exercises) {
         if (ex.existingId) {
@@ -99,6 +100,7 @@ export function WorkoutsPage() {
               focusAreas: ex.newExercise.focusAreas,
               equipment: ex.newExercise.equipment,
               unilateral: ex.newExercise.unilateral,
+              loadType: ex.newExercise.loadType,
             });
             resolvedExercises.push({
               exerciseId: newId,

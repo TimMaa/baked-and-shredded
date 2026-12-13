@@ -8,7 +8,8 @@ import { MuscleGroupSelector } from "@/components/workouts/MuscleGroupSelector";
 import { MuscleGroupCoverage } from "@/components/workouts/MuscleGroupCoverage";
 import { createDefaultMuscleRatings } from "@/lib/muscleGroups";
 import * as gemini from "@/lib/gemini";
-import type { Exercise, MuscleRatings } from "@/types";
+import { LOAD_TYPE_LABELS, loadTypeFromName } from "@/lib/load";
+import type { Exercise, MuscleRatings, LoadType } from "@/types";
 import { Plus, Pencil, Trash2, Upload, Sparkles, RefreshCw, ListPlus, ChevronDown, Loader2 } from "lucide-react";
 
 export function ExercisesPage() {
@@ -19,6 +20,7 @@ export function ExercisesPage() {
   const [tip, setTip] = useState("");
   const [muscleRatings, setMuscleRatings] = useState<MuscleRatings>(createDefaultMuscleRatings());
   const [unilateral, setUnilateral] = useState(false);
+  const [loadType, setLoadType] = useState<LoadType>("bodyweight");
   const [classifying, setClassifying] = useState(false);
   const [reanalyzing, setReanalyzing] = useState(false);
   const [reanalyzeProgress, setReanalyzeProgress] = useState("");
@@ -36,6 +38,7 @@ export function ExercisesPage() {
     let exTip: string | null = null;
     let focusAreas = createDefaultMuscleRatings();
     let isUnilateral = false;
+    let exLoadType = loadTypeFromName(name.trim());
 
     if (gemini.isConfigured()) {
       try {
@@ -44,6 +47,7 @@ export function ExercisesPage() {
         exTip = result.tip;
         focusAreas = result.focusAreas;
         isUnilateral = result.unilateral;
+        exLoadType = result.loadType;
       } catch {
         // proceed without AI
       }
@@ -56,6 +60,7 @@ export function ExercisesPage() {
       focusAreas,
       equipment: null,
       unilateral: isUnilateral,
+      loadType: exLoadType,
     });
 
     setName("");
@@ -86,6 +91,7 @@ export function ExercisesPage() {
               focusAreas: analyzed.focusAreas,
               equipment: null,
               unilateral: analyzed.unilateral,
+              loadType: analyzed.loadType,
             });
           }
           continue;
@@ -102,6 +108,7 @@ export function ExercisesPage() {
           focusAreas: createDefaultMuscleRatings(),
           equipment: null,
           unilateral: false,
+          loadType: loadTypeFromName(n),
         });
       }
     }
@@ -118,6 +125,7 @@ export function ExercisesPage() {
     setTip("");
     setMuscleRatings(createDefaultMuscleRatings());
     setUnilateral(false);
+    setLoadType("bodyweight");
     setEditingId(null);
     setShowAdvanced(false);
   };
@@ -133,6 +141,7 @@ export function ExercisesPage() {
         tip: tip.trim() || null,
         focusAreas: muscleRatings,
         unilateral,
+        loadType,
       });
     }
     resetForm();
@@ -145,6 +154,7 @@ export function ExercisesPage() {
     setTip(ex.tip || "");
     setMuscleRatings(ex.focusAreas);
     setUnilateral(ex.unilateral ?? false);
+    setLoadType(ex.loadType);
     setShowAdvanced(true);
   };
 
@@ -157,6 +167,7 @@ export function ExercisesPage() {
       setTip(result.tip);
       setMuscleRatings(result.focusAreas);
       setUnilateral(result.unilateral);
+      setLoadType(result.loadType);
     } catch {
       // silently fail
     }
@@ -182,6 +193,7 @@ export function ExercisesPage() {
           focusAreas: createDefaultMuscleRatings(),
           equipment: null,
           unilateral: false,
+          loadType: loadTypeFromName(parts[0]),
         });
       }
     }
@@ -207,6 +219,7 @@ export function ExercisesPage() {
               tip: analyzed.tip || match.tip,
               focusAreas: analyzed.focusAreas,
               unilateral: analyzed.unilateral,
+              loadType: analyzed.loadType,
             });
           }
         }
@@ -331,6 +344,18 @@ export function ExercisesPage() {
               Muscle Groups
             </button>
             {showAdvanced && <MuscleGroupSelector value={muscleRatings} onChange={setMuscleRatings} />}
+            <label className="flex items-center justify-between gap-2 text-sm">
+              Load
+              <select
+                value={loadType}
+                onChange={(e) => setLoadType(e.target.value as LoadType)}
+                className="rounded-md border bg-transparent px-2 py-1 text-sm"
+              >
+                {(Object.keys(LOAD_TYPE_LABELS) as LoadType[]).map((t) => (
+                  <option key={t} value={t}>{LOAD_TYPE_LABELS[t]}</option>
+                ))}
+              </select>
+            </label>
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
@@ -382,6 +407,7 @@ export function ExercisesPage() {
                 <div>
                   <h3 className="font-medium flex items-center gap-1.5">
                     {ex.name}
+                    <Badge variant="outline" className="text-[10px] font-normal">{LOAD_TYPE_LABELS[ex.loadType]}</Badge>
                     {ex.unilateral && (
                       <Badge variant="outline" className="text-[10px] font-normal">Each side</Badge>
                     )}

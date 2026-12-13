@@ -32,7 +32,7 @@ const validData = {
 };
 
 async function seedExercise() {
-  await db.createExercise({ name: "Existing", description: null, tip: null, focusAreas: {}, equipment: null, unilateral: false });
+  await db.createExercise({ name: "Existing", description: null, tip: null, focusAreas: {}, equipment: null, unilateral: false, loadType: "weighted" });
 }
 
 describe("importData", () => {
@@ -64,5 +64,6 @@ describe("importData", () => {
     expect((await db.getAllExercises()).map((e) => e.name)).toEqual(["Goblet Squat"]);
     // Older backups have no archivedAt: those Exercises must count as active.
     expect((await db.getActiveExercises()).map((e) => e.name)).toEqual(["Goblet Squat"]);
+    expect((await db.getAllExercises())[0].loadType).toBe("bodyweight"); // older backup without loadType
   });
 });

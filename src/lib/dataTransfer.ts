@@ -1,4 +1,5 @@
 import { getDb } from "@/lib/db";
+import { normalizeLoadData } from "@/lib/load";
 import type { Exercise, Workout, WorkoutExercise, Session, SessionSet, Activity, PersonalRecord, UserPreferences } from "@/types";
 
 interface ExportData {
@@ -114,6 +115,17 @@ export async function importData(file: File): Promise<{ success: boolean; messag
     // Everything non-IndexedDB (file read, parsing, validation) happens before the
     // transaction opens: awaiting other work inside it would auto-commit it.
     const payload = parseExport(await file.text());
+    // Older backups predate load types: normalise them like the DB v5 migration does.
+    const changed = normalizeLoadData({
+      ...payload.data,
+      archivedWorkoutIds: new Set(payload.data.workouts.filter((w) => w.archivedAt).map((w) => w.id!)),
+    });
+    const merge = <T extends { id?: number }>(rows: T[], updates: T[]) => {
+      const byId = new Map(updates.map((u) => [u.id, u]));
+      return rows.map((r) => byId.get(r.id) ?? r);
+    };
+    payload.data.exercises = merge(payload.data.exercises, changed.exercises);
+    payload.data.workoutExercises = merge(payload.data.workoutExercises, changed.workoutExercises);
 
     const db = await getDb();
     const allStores = [

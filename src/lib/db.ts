@@ -9,6 +9,7 @@ import type {
   PersonalRecord,
   UserPreferences,
 } from "@/types";
+import { normalizeLoadData } from "@/lib/load";
 
 interface BakedDB {
   exercises: {
@@ -51,7 +52,7 @@ interface BakedDB {
 }
 
 const DB_NAME = "baked-and-shredded";
-const DB_VERSION = 4;
+const DB_VERSION = 5;
 
 let dbPromise: Promise<IDBPDatabase<BakedDB>> | null = null;
 
@@ -130,6 +131,19 @@ export function getDb(): Promise<IDBPDatabase<BakedDB>> {
               await store.put(exercise);
             }
           }
+        }
+
+        if (oldVersion < 5) {
+          // Load type on every Exercise; normalise bodyweight/band loads (see lib/load.ts).
+          const workouts = await transaction.objectStore("workouts").getAll();
+          const changed = normalizeLoadData({
+            exercises: await transaction.objectStore("exercises").getAll(),
+            workoutExercises: await transaction.objectStore("workoutExercises").getAll(),
+            sessionSets: await transaction.objectStore("sessionSets").getAll(),
+            archivedWorkoutIds: new Set(workouts.filter((w) => w.archivedAt).map((w) => w.id!)),
+          });
+          for (const e of changed.exercises) await transaction.objectStore("exercises").put(e);
+          for (const w of changed.workoutExercises) await transaction.objectStore("workoutExercises").put(w);
         }
       },
     });

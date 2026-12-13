@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import type { Workout, WorkoutExercise, Exercise, MuscleRatings } from "@/types";
+import type { Workout, WorkoutExercise, Exercise, MuscleRatings, LoadType, TargetUnit } from "@/types";
 import * as db from "@/lib/db";
 import { createDefaultMuscleRatings } from "@/lib/muscleGroups";
 
@@ -7,6 +7,7 @@ export interface WorkoutExerciseEnriched extends WorkoutExercise {
   exerciseName: string;
   focusAreas: MuscleRatings;
   unilateral: boolean;
+  loadType: LoadType;
 }
 
 export function useWorkoutDetail(id: number | undefined) {
@@ -37,6 +38,7 @@ export function useWorkoutDetail(id: number | undefined) {
         exerciseName: ex?.name || "Unknown",
         focusAreas: ex?.focusAreas || createDefaultMuscleRatings(),
         unilateral: ex?.unilateral ?? false,
+        loadType: ex?.loadType ?? ("weighted" as LoadType),
       };
     });
     setExercises(enriched);
@@ -70,7 +72,7 @@ export function useWorkoutDetail(id: number | undefined) {
       sets: number,
       targetReps: number,
       targetWeight: number | null,
-      targetUnit: "kg" | "s"
+      targetUnit: TargetUnit
     ) => {
       if (!id) return;
       const orderIndex = exercises.length;
@@ -102,7 +104,7 @@ export function useWorkoutDetail(id: number | undefined) {
       sets: number,
       targetReps: number,
       targetWeight: number | null,
-      targetUnit: "kg" | "s"
+      targetUnit: TargetUnit
     ) => {
       const existing = exercises.find((e) => e.id === weId);
       if (!existing) return;

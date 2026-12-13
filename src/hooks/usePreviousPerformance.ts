@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
 import * as db from "@/lib/db";
+import { bandLevelName } from "@/lib/load";
+import type { TargetUnit } from "@/types";
 
 export interface PreviousPerformance {
   sets: { setNumber: number; actualReps: number; actualWeight: number | null }[];
@@ -16,7 +18,7 @@ function computeProgression(
   recentSessions: PreviousPerformance[],
   targetReps: number,
   targetWeight: number | null,
-  targetUnit: "kg" | "s"
+  targetUnit: TargetUnit
 ): ProgressionSuggestion | null {
   if (recentSessions.length < 2) return null;
 
@@ -59,6 +61,17 @@ function computeProgression(
     };
   }
 
+  if (targetUnit === "band") {
+    if (targetWeight != null && targetWeight < 5) {
+      return {
+        suggestedReps: targetReps,
+        suggestedWeight: targetWeight + 1,
+        reason: `Hit ${targetReps} reps twice — try the ${bandLevelName(targetWeight + 1)}`,
+      };
+    }
+    return { suggestedReps: targetReps + 1, suggestedWeight: targetWeight, reason: "Hit target 2 sessions in a row — try +1 rep" };
+  }
+
   if (targetWeight != null && targetWeight > 0) {
     const increment = targetWeight >= 20 ? 2.5 : 1;
     return {
@@ -80,7 +93,7 @@ export function usePreviousPerformance(
   exerciseId: number | null,
   targetReps: number,
   targetWeight: number | null,
-  targetUnit: "kg" | "s"
+  targetUnit: TargetUnit
 ) {
   const [previous, setPrevious] = useState<PreviousPerformance | null>(null);
   const [suggestion, setSuggestion] = useState<ProgressionSuggestion | null>(null);
@@ -96,10 +109,16 @@ export function usePreviousPerformance(
     let cancelled = false;
     (async () => {
       setLoading(true);
-      const recentPerformances: PreviousPerformance[] = (await db.getRecentPerformances(exerciseId)).map((p) => ({
-        sessionDate: p.sessionDate,
-        sets: p.sets.map((s) => ({ setNumber: s.setNumber, actualReps: s.actualReps, actualWeight: s.actualWeight })),
-      }));
+      // A Set's unit is fixed when logged (ADR 0004): only compare against Sets in today's unit.
+      const recentPerformances: PreviousPerformance[] = (await db.getRecentPerformances(exerciseId, 20))
+        .map((p) => ({
+          sessionDate: p.sessionDate,
+          sets: p.sets
+            .filter((s) => s.targetUnit === targetUnit)
+            .map((s) => ({ setNumber: s.setNumber, actualReps: s.actualReps, actualWeight: s.actualWeight })),
+        }))
+        .filter((p) => p.sets.length > 0)
+        .slice(0, 5);
       if (cancelled) return;
 
       setPrevious(recentPerformances[0] ?? null);

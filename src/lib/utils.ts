@@ -27,6 +27,3 @@ export function localDateKeyToISO(dateKey: string): string {
 }
 
 /** Formats a kg-unit target weight, making an unset weight explicit rather than silently omitting it. */
-export function formatTargetWeight(targetWeight: number | null): string {
-  return targetWeight == null ? "No target weight" : `${targetWeight} kg`;
-}

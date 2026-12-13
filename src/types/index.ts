@@ -1,5 +1,11 @@
 export type MuscleRatings = Record<string, number>;
 
+/** How an Exercise is loaded. Drives the default target unit, display and progression. */
+export type LoadType = "weighted" | "bodyweight" | "band" | "timed";
+
+/** "kg": reps @ weight (null = bodyweight). "s": seconds, stored in the weight field. "band": reps @ band level 1-5, stored in the weight field. */
+export type TargetUnit = "kg" | "s" | "band";
+
 export interface Exercise {
   id?: number;
   name: string;
@@ -7,6 +13,7 @@ export interface Exercise {
   tip: string | null;
   focusAreas: MuscleRatings;
   equipment: string[] | null;
+  loadType: LoadType;
   /** True if each side is worked separately (e.g. single-arm row, dead bug) — a Set means one rep per side. */
   unilateral: boolean;
   createdAt: string;
@@ -29,7 +36,7 @@ export interface WorkoutExercise {
   sets: number;
   targetReps: number;
   targetWeight: number | null;
-  targetUnit: "kg" | "s";
+  targetUnit: TargetUnit;
   orderIndex: number;
   createdAt: string;
 }
@@ -53,7 +60,7 @@ export interface SessionSet {
   setNumber: number;
   targetReps: number;
   targetWeight: number | null;
-  targetUnit: "kg" | "s";
+  targetUnit: TargetUnit;
   actualReps: number;
   actualWeight: number | null;
   status: "expected" | "deviation";

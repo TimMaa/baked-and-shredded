@@ -3,6 +3,7 @@ import { openDB } from "idb";
 import { afterEach, expect, it, vi } from "vitest";
 
 const DB_NAME = "baked-and-shredded";
+const STORES = ["exercises", "workouts", "workoutExercises", "sessions", "sessionSets", "activities", "personalRecords"];
 
 afterEach(async () => {
   await new Promise<void>((resolve) => {
@@ -15,7 +16,7 @@ it("v4 migration marks existing Exercises as not archived", async () => {
   // A v3 database with an Exercise saved before archivedAt existed.
   const v3 = await openDB(DB_NAME, 3, {
     upgrade(db) {
-      db.createObjectStore("exercises", { keyPath: "id", autoIncrement: true });
+      for (const name of STORES) db.createObjectStore(name, { keyPath: "id", autoIncrement: true });
     },
   });
   await v3.add("exercises", { name: "Goblet Squat", focusAreas: {}, unilateral: false, createdAt: "2025-09-05" });
@@ -28,4 +29,27 @@ it("v4 migration marks existing Exercises as not archived", async () => {
   expect(exercise.archivedAt).toBeNull();
   expect(await db.getActiveExercises()).toHaveLength(1);
   (await db.getDb()).close();
+});
+
+it("v5 migration gives every Exercise a load type without touching Sets", async () => {
+  const v4 = await openDB(DB_NAME, 4, {
+    upgrade(db) {
+      for (const name of STORES) db.createObjectStore(name, { keyPath: "id", autoIncrement: true });
+    },
+  });
+  await v4.add("exercises", { id: 1, name: "Push-Ups", focusAreas: {}, unilateral: false, archivedAt: null, createdAt: "" });
+  await v4.add("exercises", { id: 2, name: "Band Pull-Apart", focusAreas: {}, unilateral: false, archivedAt: null, createdAt: "" });
+  await v4.add("workouts", { id: 1, name: "Push", archivedAt: null });
+  await v4.add("workoutExercises", { id: 1, workoutId: 1, exerciseId: 2, targetUnit: "kg", targetWeight: 0, sets: 3, targetReps: 15 });
+  await v4.add("sessionSets", { id: 1, exerciseId: 1, targetUnit: "kg", actualWeight: 72, completedAt: "2026-01-01" });
+  v4.close();
+
+  vi.resetModules();
+  const db = await import("./db");
+  const exercises = await db.getAllExercises();
+  expect(Object.fromEntries(exercises.map((e) => [e.name, e.loadType]))).toEqual({ "Push-Ups": "bodyweight", "Band Pull-Apart": "band" });
+  const conn = await db.getDb();
+  expect(await conn.get("workoutExercises", 1)).toMatchObject({ targetUnit: "band", targetWeight: 3 });
+  expect(await conn.get("sessionSets", 1)).toMatchObject({ targetUnit: "kg", actualWeight: 72 });
+  conn.close();
 });

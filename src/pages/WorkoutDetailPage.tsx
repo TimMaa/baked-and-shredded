@@ -6,8 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { MuscleGroupCoverage } from "@/components/workouts/MuscleGroupCoverage";
 import { ExerciseSelector } from "@/components/workouts/ExerciseSelector";
-import { formatTargetWeight } from "@/lib/utils";
-import type { Exercise } from "@/types";
+import { DEFAULT_BAND_LEVEL, formatSet, unitForLoadType } from "@/lib/load";
+import { LoadInput, UnitSelect, UNIT_LABELS } from "@/components/workouts/LoadInput";
+import type { Exercise, TargetUnit } from "@/types";
 import { ArrowLeft, Plus, Trash2, GripVertical, ChevronUp, ChevronDown, Pencil, Check, X, ArrowLeftRight } from "lucide-react";
 
 export function WorkoutDetailPage() {
@@ -26,13 +27,13 @@ export function WorkoutDetailPage() {
   const [sets, setSets] = useState("3");
   const [reps, setReps] = useState("10");
   const [weight, setWeight] = useState("");
-  const [unit, setUnit] = useState<"kg" | "s">("kg");
+  const [unit, setUnit] = useState<TargetUnit>("kg");
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [editingExId, setEditingExId] = useState<number | null>(null);
   const [editSets, setEditSets] = useState("");
   const [editReps, setEditReps] = useState("");
   const [editWeight, setEditWeight] = useState("");
-  const [editUnit, setEditUnit] = useState<"kg" | "s">("kg");
+  const [editUnit, setEditUnit] = useState<TargetUnit>("kg");
   const [replacingExId, setReplacingExId] = useState<number | null>(null);
 
   if (loading || !workout) {
@@ -175,7 +176,7 @@ export function WorkoutDetailPage() {
             <ExerciseSelector
               exercises={allExercises}
               excludeIds={exercises.map((e) => e.exerciseId)}
-              onSelect={setSelectedExercise}
+              onSelect={(ex) => { setSelectedExercise(ex); setUnit(unitForLoadType(ex.loadType)); setWeight(ex.loadType === "band" ? String(DEFAULT_BAND_LEVEL) : ""); }}
             />
             {selectedExercise && (
               <>
@@ -192,28 +193,21 @@ export function WorkoutDetailPage() {
                     <label className="text-xs text-muted-foreground">Sets</label>
                     <Input value={sets} onChange={(e) => setSets(e.target.value)} type="number" />
                   </div>
-                  {unit === "kg" && (
+                  {unit !== "s" && (
                     <div>
                       <label className="text-xs text-muted-foreground">Reps</label>
                       <Input value={reps} onChange={(e) => setReps(e.target.value)} type="number" />
                     </div>
                   )}
-                  <div>
-                    <label className="text-xs text-muted-foreground">
-                      {unit === "kg" ? "Weight (kg)" : "Time (s)"}
-                    </label>
-                    <Input value={weight} onChange={(e) => setWeight(e.target.value)} type="number" />
-                  </div>
+                  {selectedExercise?.loadType !== "bodyweight" && (
+                    <div>
+                      <label className="text-xs text-muted-foreground">{UNIT_LABELS[unit]}</label>
+                      <LoadInput unit={unit} value={weight} onChange={setWeight} />
+                    </div>
+                  )}
                   <div>
                     <label className="text-xs text-muted-foreground">Unit</label>
-                    <select
-                      value={unit}
-                      onChange={(e) => setUnit(e.target.value as "kg" | "s")}
-                      className="w-full rounded-md border bg-transparent px-3 py-2 text-sm"
-                    >
-                      <option value="kg">Weight (kg)</option>
-                      <option value="s">Time (s)</option>
-                    </select>
+                    <UnitSelect value={unit} onChange={(u) => { setUnit(u); setWeight(""); }} />
                   </div>
                 </div>
               </>
@@ -250,9 +244,7 @@ export function WorkoutDetailPage() {
                 {editingExId !== we.id && (
                   <p className="text-xs text-muted-foreground">
                     {we.sets} sets &times;{" "}
-                    {we.targetUnit === "s"
-                      ? `${we.targetWeight ?? 0}s`
-                      : `${we.targetReps} reps ${we.targetWeight == null ? "· " : "@ "}${formatTargetWeight(we.targetWeight)}`}
+                    {formatSet(we.targetUnit, we.targetReps, we.targetWeight, we.loadType)}
                     {we.unilateral && " · each side"}
                   </p>
                 )}
@@ -305,28 +297,21 @@ export function WorkoutDetailPage() {
                     <label className="text-xs text-muted-foreground">Sets</label>
                     <Input value={editSets} onChange={(e) => setEditSets(e.target.value)} type="number" />
                   </div>
-                  {editUnit === "kg" && (
+                  {editUnit !== "s" && (
                     <div>
                       <label className="text-xs text-muted-foreground">Reps</label>
                       <Input value={editReps} onChange={(e) => setEditReps(e.target.value)} type="number" />
                     </div>
                   )}
-                  <div>
-                    <label className="text-xs text-muted-foreground">
-                      {editUnit === "kg" ? "Weight (kg)" : "Time (s)"}
-                    </label>
-                    <Input value={editWeight} onChange={(e) => setEditWeight(e.target.value)} type="number" />
-                  </div>
+                  {we.loadType !== "bodyweight" && (
+                    <div>
+                      <label className="text-xs text-muted-foreground">{UNIT_LABELS[editUnit]}</label>
+                      <LoadInput unit={editUnit} value={editWeight} onChange={setEditWeight} />
+                    </div>
+                  )}
                   <div>
                     <label className="text-xs text-muted-foreground">Unit</label>
-                    <select
-                      value={editUnit}
-                      onChange={(e) => setEditUnit(e.target.value as "kg" | "s")}
-                      className="w-full rounded-md border bg-transparent px-3 py-2 text-sm"
-                    >
-                      <option value="kg">Weight (kg)</option>
-                      <option value="s">Time (s)</option>
-                    </select>
+                    <UnitSelect value={editUnit} onChange={(u) => { setEditUnit(u); setEditWeight(""); }} />
                   </div>
                 </div>
                 <div className="flex gap-2">
