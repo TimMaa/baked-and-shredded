@@ -176,7 +176,8 @@ export function planItem(ctx: PlanContext, exercise: Exercise, role: PlanRole, r
   const last = perfs[0]?.sets.at(-1);
   // A fresh day's extra Set doesn't carry over.
   const usual = perfs.find((p) => p.readiness !== "fresh") ?? perfs[0];
-  let sets = usual ? Math.min(usual.sets.length, MAX_SETS) : 3;
+  // Rough-only history has capped Set counts: start a normal day from the default, or it would stay capped.
+  let sets = usual && !onlyRough ? Math.min(usual.sets.length, MAX_SETS) : 3;
   let reps = last ? last.targetReps : unit === "s" ? 1 : 10;
   let weight = last ? last.targetWeight : unit === "s" ? 30 : unit === "band" ? DEFAULT_BAND_LEVEL : null;
   if (last && readiness !== "rough" && !onlyRough) {

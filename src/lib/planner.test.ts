@@ -145,6 +145,7 @@ describe("readiness", () => {
 
   it("an Exercise done only on rough days keeps its last targets", () => {
     const only = marked([session(1, 10, [2]), session(2, 8, [2])], "rough");
+    for (const r of only) r.sets.pop(); // capped at 2 Sets on rough days
     expect(planItem(planContext(data(only)), exercises[1], "anchor")).toMatchObject({ sets: 3, targetReps: 10, targetWeight: 10 });
   });
 });
