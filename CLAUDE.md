@@ -10,13 +10,13 @@ npm run build      # tsc -b && vite build
 npm run lint       # oxlint
 npm run preview    # vite preview (serve built output)
 npm run serve      # build + preview
-npm run deploy     # build + wrangler pages deploy + cleanup old deployments
+npm run deploy     # manual fallback: build + wrangler pages deploy + cleanup (pushes to main auto-deploy)
 npm run test       # vitest run
 ```
 
 ## Workflow
 
-All work happens on `main`. Temporary local branches are fine for exploration, but only `main` is pushed to the remote. No feature branches, no PRs. Commit and push only when the user says so.
+All work happens on `main`. Temporary local branches are fine for exploration, but only `main` is pushed to the remote. No feature branches, no PRs. Commit and push only when the user says so: every push to `main` deploys to production.
 
 The improvement plan lives in GitHub issue #8 (map) and its sub-issues. Pick the next unblocked one; see `docs/agents/issue-tracker.md` for the commit and closing-comment format.
 
@@ -30,6 +30,7 @@ Each issue ships with its own docs, never batched:
 - An ADR in `docs/adr/` for every decision that is hard to reverse, surprising without context, and a real trade-off.
 - This file's Architecture section still matches the code.
 - Export/import (`src/lib/dataTransfer.ts`) covers any new stored data.
+- User-visible changes are in `CHANGELOG.md`, and the release follows the rules in `README.md` (Releasing).
 
 ## Architecture
 
@@ -119,7 +120,7 @@ OxLint (not ESLint). Config in `.oxlintrc.json`. No formatter, no pre-commit hoo
 
 ## Testing
 
-Vitest, introduced for `src/lib/db.ts` (see `src/lib/db.test.ts`). Config in `vitest.config.ts`. No other tests exist yet — this isn't a blanket "write tests" mandate, just infrastructure for testing IndexedDB logic against `fake-indexeddb` when a seam calls for it.
+Vitest, for IndexedDB logic: `src/lib/db.test.ts` and `src/lib/dataTransfer.test.ts`. Config in `vitest.config.ts`. This isn't a blanket "write tests" mandate, just infrastructure for testing IndexedDB logic against `fake-indexeddb` when a seam calls for it.
 
 ## PWA
 
@@ -141,11 +142,11 @@ API client: `src/lib/gemini.ts` — Google Gemini AI (`gemini-3.1-flash-lite`) f
 
 Cloudflare Pages static hosting. No Workers, no server-side logic. The production domain and every `*.pages.dev` deployment URL are behind Cloudflare Access, so only the user can load the app.
 
-The `deploy` script: type-check + build → wrangler pages deploy → cleanup old deployments (keep 2 most recent). Runs manually from local, no CI/CD.
+Cloudflare Pages builds and deploys automatically on every push to `main` (Git integration). The `deploy` script (type-check + build → wrangler pages deploy → clean up old deployments, keeping the 2 most recent) is a manual fallback.
 
 ## Data export/import
 
-`src/lib/dataTransfer.ts`: `exportAllData()` dumps all 5 stores to JSON download. `importData()` parses and writes to IndexedDB. Migration from old SQLite app via `scripts/export-sqlite.mjs`.
+`src/lib/dataTransfer.ts`: `exportAllData()` dumps all stores to JSON. On phones it opens the share sheet (e.g. save to Google Drive), otherwise it downloads, and it records the last-backup time in `localStorage` (Today reminds after 14 days). `importData()` is an exact restore: `parseExport()` validates the whole file before one transaction clears and rewrites every store, aborting on any error. Never await non-IndexedDB work inside that transaction, because it auto-commits. `main.tsx` requests persistent storage (`navigator.storage.persist()`); Settings shows whether it was granted. Migration from old SQLite app via `scripts/export-sqlite.mjs`.
 
 ## Agent skills
 

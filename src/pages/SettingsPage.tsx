@@ -3,7 +3,7 @@ import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Download, Upload, Sun, Moon } from "lucide-react";
-import { exportAllData, importData } from "@/lib/dataTransfer";
+import { exportAllData, importData, getLastBackupAt } from "@/lib/dataTransfer";
 import * as db from "@/lib/db";
 import type { UserPreferences } from "@/types";
 
@@ -13,6 +13,16 @@ export function SettingsPage() {
   const [importMessage, setImportMessage] = useState<{ success: boolean; text: string } | null>(null);
   const [prefs, setPrefs] = useState<UserPreferences | null>(null);
   const [equipmentDraft, setEquipmentDraft] = useState("");
+  const [persisted, setPersisted] = useState<boolean | null>(null);
+  const [lastBackup, setLastBackup] = useState(getLastBackupAt);
+
+  useEffect(() => {
+    navigator.storage?.persisted?.().then(setPersisted);
+  }, []);
+
+  const handleExport = async () => {
+    if (await exportAllData()) setLastBackup(getLastBackupAt());
+  };
 
   useEffect(() => {
     db.getUserPreferences().then((p) => {
@@ -85,9 +95,14 @@ export function SettingsPage() {
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-sm">Export data</span>
-            <Button variant="outline" size="sm" onClick={exportAllData}>
-              <Download className="size-3.5" /> Export
+            <div>
+              <span className="text-sm">Back up data</span>
+              <p className="text-xs text-muted-foreground">
+                Last backup: {lastBackup ? lastBackup.toLocaleDateString() : "never"}
+              </p>
+            </div>
+            <Button variant="outline" size="sm" onClick={handleExport}>
+              <Download className="size-3.5" /> Back up
             </Button>
           </div>
 
@@ -105,6 +120,15 @@ export function SettingsPage() {
             />
           </div>
 
+          <p className="text-xs text-muted-foreground">
+            Storage:{" "}
+            {persisted === null
+              ? "unknown"
+              : persisted
+                ? "protected from automatic cleanup"
+                : "not protected — the browser may clear it when space runs low. Install the app and back up regularly."}
+          </p>
+
           {importMessage && (
             <p className={`text-xs ${importMessage.success ? "text-success" : "text-destructive"}`}>
               {importMessage.text}
@@ -112,6 +136,10 @@ export function SettingsPage() {
           )}
         </CardContent>
       </Card>
+
+      <p className="text-center text-xs text-muted-foreground">
+        Baked & Shredded v{import.meta.env.VITE_APP_VERSION} · built {import.meta.env.VITE_BUILD_TIME}
+      </p>
     </div>
   );
 }

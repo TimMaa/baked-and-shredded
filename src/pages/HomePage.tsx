@@ -8,8 +8,9 @@ import { useRecovery, type MuscleRecovery } from "@/hooks/useRecovery";
 import { useActivities } from "@/hooks/useActivities";
 import { getMuscleGroupLabel, createDefaultMuscleRatings } from "@/lib/muscleGroups";
 import { toLocalDateKey, localDateKeyToISO } from "@/lib/utils";
+import { exportAllData, getLastBackupAt } from "@/lib/dataTransfer";
 import * as gemini from "@/lib/gemini";
-import { Play, Settings, Plus, Clock, CheckCircle2, Loader2, X } from "lucide-react";
+import { Play, Settings, Plus, Clock, CheckCircle2, Loader2, X, Download } from "lucide-react";
 import type { WeekDay } from "@/hooks/useDashboard";
 
 function RecoveryStatus({ recovery }: { recovery: MuscleRecovery[] }) {
@@ -79,6 +80,8 @@ function WeekStrip({ days }: { days: WeekDay[] }) {
   );
 }
 
+const BACKUP_REMINDER_DAYS = 14;
+
 export function HomePage() {
   const navigate = useNavigate();
   const { activeSession, lastSession, weekDays, recommendation, loading } = useDashboard();
@@ -90,6 +93,14 @@ export function HomePage() {
   const [activityDuration, setActivityDuration] = useState("");
   const [activityDate, setActivityDate] = useState(() => toLocalDateKey(new Date()));
   const [savingActivity, setSavingActivity] = useState(false);
+  const [lastBackup, setLastBackup] = useState(getLastBackupAt);
+  const backupDaysAgo = lastBackup ? Math.floor((Date.now() - lastBackup.getTime()) / 86400000) : null;
+  // Only nag once there is training data worth losing.
+  const showBackupReminder = !!lastSession && (backupDaysAgo === null || backupDaysAgo >= BACKUP_REMINDER_DAYS);
+
+  const handleBackup = async () => {
+    if (await exportAllData()) setLastBackup(getLastBackupAt());
+  };
 
   const handleLogActivity = async () => {
     if (!activityName.trim() || !activityDuration.trim()) return;
@@ -146,6 +157,19 @@ export function HomePage() {
           </Button>
         </Link>
       </div>
+
+      {showBackupReminder && (
+        <Card size="sm">
+          <CardContent className="flex items-center justify-between gap-3 pt-3">
+            <p className="text-sm">
+              {backupDaysAgo === null ? "Your data has never been backed up." : `Last backup ${backupDaysAgo} days ago.`}
+            </p>
+            <Button size="sm" variant="outline" onClick={handleBackup}>
+              <Download className="size-3.5" /> Back up
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
       {activeSession && (
         <Card className="border-primary/50 bg-primary/5">
