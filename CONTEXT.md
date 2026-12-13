@@ -43,7 +43,7 @@ One instance of performing a Workout, from start to (optional) completion — tr
 _Avoid_: Workout (see above), workout log
 
 **Active Session**:
-The Session currently in progress (`completedAt` is unset). Resumes automatically on app load. The domain intends at most one Active Session at a time, though this isn't currently enforced in code.
+The Session currently in progress (`completedAt` is unset). Resumes automatically on app load. There is at most one: `createSession` refuses a second, and starting a Workout while one is active (e.g. from another tab) resumes the existing one instead.
 _Avoid_: current workout
 
 **Set** (Session Set):

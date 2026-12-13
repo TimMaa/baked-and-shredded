@@ -37,17 +37,20 @@ Each issue ships with its own docs, never batched:
 
 ```
 src/
-  main.tsx              Entry point (StrictMode + createRoot)
-  App.tsx               BrowserRouter, routes, ThemeProvider (next-themes)
+  main.tsx              Entry point (StrictMode + createRoot), requests persistent storage
+  App.tsx               BrowserRouter, routes, ThemeProvider (next-themes), update/sign-in/install bars (usePWA)
   index.css             Tailwind imports, theme tokens, light/dark variables
 
-  pages/                Route-level components (one per route)
-    HomePage.tsx          Feature cards, settings (theme toggle, data export/import)
-    ExercisesPage.tsx     Exercise library CRUD, muscle group selector, CSV import
-    WorkoutsPage.tsx      Workout plan list, create/delete
-    WorkoutDetailPage.tsx Workout editor: exercises, inline param editing, reorder
-    ExecutePage.tsx       Live session: auto-advance, exercise switch, stopwatch
-    HistoryPage.tsx       Analytics, session drill-down, date range filter
+  pages/                Route-level components
+    HomePage.tsx          Today (/): Today's Workout, active/last session, week strip, Muscle Recovery, log Activity, backup reminder
+    ExecutePage.tsx       Train (/train): pick a Workout (recommendation preselected), live session, auto-advance, exercise switch, stopwatch
+    HistoryPage.tsx       Progress (/progress): PRs from Sets, sessions with drill-down, workout and deviation analytics
+    ExerciseDrilldownPage.tsx Progress for one Exercise (/progress/exercise/:id)
+    LibraryPage.tsx       Library (/library): tabs for ExercisesPage and WorkoutsPage (not routes of their own)
+    ExercisesPage.tsx     Exercise CRUD, AI classification, batch add, CSV import, load type
+    WorkoutsPage.tsx      Workout list, AI Workout Generation, manual create/delete
+    WorkoutDetailPage.tsx Workout editor (/library/workout/:id): exercises, inline param editing, reorder
+    SettingsPage.tsx      Settings (/settings): theme, available equipment, backup/import, storage status, version
 
   components/
     ui/                 shadcn components (generated, don't hand-edit)
@@ -60,21 +63,26 @@ src/
     useWorkouts.ts      CRUD for workouts (enriched with exercise count, focus areas)
     useWorkoutDetail.ts Single workout: exercises, add/remove/reorder/inline-edit params
     useWorkoutSession.ts Session state machine: start, resume, auto-advance, end
+    usePreviousPerformance.ts "Last time" and progression hint from Exercise history
     useRecommendation.ts Today's Workout for Today and Train; Gemini rewords the reason (cached per session)
+    useRecovery.ts      Muscle Recovery for Today (computeRecovery over stored data)
+    useDashboard.ts     Today: active Session, last Session summary, week strip
+    useActivities.ts    Activity CRUD
     useHistory.ts       Session history, workout analytics, exercise deviation analytics
-    usePWA.ts           Install prompt, SW update detection, online/offline
+    usePWA.ts           Install prompt, update detection and checks, Access sign-in prompt, online/offline (ADR 0005)
 
   lib/
-    db.ts               IndexedDB singleton via `idb`. All CRUD, getActiveSession(), getRecentPerformances() (Exercise history), soft-delete (archive) for Workouts/Exercises with history
+    db.ts               IndexedDB singleton via `idb`, versioned migrations in `upgrade`. All CRUD, getActiveSession(), createSession() (refuses a second Active Session), getRecentPerformances() (Exercise history), soft-delete (archive) for Workouts/Exercises with history
     muscleGroups.ts     13 muscle groups, 25-point budget, rating utilities
     recovery.ts         computeRecovery(): per-muscle fatigue from Sets + Activities (decay model, thresholds)
     recommendation.ts   rankWorkouts()/loadRankedWorkouts(): Workout Recommendation (ADR 0003)
     load.ts             Load type: formatLoad()/formatSet() (the one place loads become text), band levels, normalizeLoadData() for the v5 migration and import (ADR 0004)
+    gemini.ts           All Gemini calls via askJson() (see External APIs)
     dataTransfer.ts     Export/import all data as JSON
-    utils.ts            cn() (clsx + tailwind-merge)
+    utils.ts            cn() (clsx + tailwind-merge), local date helpers, calendarDaysAgo()
 
-  types/index.ts        Exercise, Workout, WorkoutExercise, Session, SessionSet
-  sw/service-worker.ts  Workbox precaching (separate tsconfig)
+  types/index.ts        Exercise, Workout, WorkoutExercise, Session, SessionSet, Activity, UserPreferences, LoadType, TargetUnit
+  sw/service-worker.ts  Workbox precaching, skipWaiting on install (separate tsconfig)
 ```
 
 ### Key patterns
@@ -85,7 +93,7 @@ src/
 
 **Inline editing**: Workout exercise parameters (sets/reps/weight/unit) are editable in-place via pencil icon on WorkoutDetailPage.
 
-**Data model**: 5 IndexedDB stores — `exercises`, `workouts`, `workoutExercises` (indexes: byWorkout, byExercise), `sessions` (indexes: byWorkout, byStartedAt), `sessionSets` (indexes: bySession, byExercise).
+**Data model**: IndexedDB version 5, 8 stores — `exercises`, `workouts`, `workoutExercises` (indexes: byWorkout, byExercise), `sessions` (indexes: byWorkout, byStartedAt), `sessionSets` (indexes: bySession, byExercise), `activities` (index: byPerformedAt), `userPreferences` (available equipment), and `personalRecords` (never written, PRs are derived from Sets; delete at the next version bump).
 
 **Routing**: React Router DOM v7, classic `BrowserRouter` + `Routes` + `Route`. No data routers, no loaders, no code splitting.
 
