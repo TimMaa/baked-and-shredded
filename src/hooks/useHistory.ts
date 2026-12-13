@@ -52,6 +52,7 @@ export function useHistory(range: DateRange = "all") {
           sessionId: s.id!,
           workoutId: s.workoutId,
           workoutName: workout?.name || "Unknown",
+          generated: !!workout?.generatedAt,
           startedAt: s.startedAt,
           completedAt: s.completedAt,
           totalSetsPlanned: s.totalSetsPlanned,
@@ -67,17 +68,18 @@ export function useHistory(range: DateRange = "all") {
 
     setSessions(sessionHistory);
 
-    // Workout aggregate analytics
+    // Workout aggregate analytics. All built Sessions share one "Built sessions" row (key 0, never a Workout id).
     const workoutMap = new Map<number, SessionHistory[]>();
     for (const s of sessionHistory) {
-      const arr = workoutMap.get(s.workoutId) || [];
+      const key = s.generated ? 0 : s.workoutId;
+      const arr = workoutMap.get(key) || [];
       arr.push(s);
-      workoutMap.set(s.workoutId, arr);
+      workoutMap.set(key, arr);
     }
     const wAnalytics: WorkoutAnalytics[] = [...workoutMap.entries()].map(
       ([workoutId, sessions]) => ({
         workoutId,
-        workoutName: sessions[0].workoutName,
+        workoutName: workoutId === 0 ? "Built sessions" : sessions[0].workoutName,
         sessionsCount: sessions.length,
         totalSetsLogged: sessions.reduce((s, sess) => s + sess.setsCompleted, 0),
         avgCompletionRatePct:
@@ -152,11 +154,19 @@ export function useHistory(range: DateRange = "all") {
 
   const removeSession = useCallback(
     async (sessionId: number) => {
-      await db.deleteSession(sessionId);
+      await db.discardSession(sessionId);
       await refresh();
     },
     [refresh]
   );
 
-  return { sessions, workoutAnalytics, exerciseAnalytics, loading, refresh, removeSession };
+  const saveAsWorkout = useCallback(
+    async (workoutId: number, name: string) => {
+      await db.saveAsWorkout(workoutId, name);
+      await refresh();
+    },
+    [refresh]
+  );
+
+  return { sessions, workoutAnalytics, exerciseAnalytics, loading, refresh, removeSession, saveAsWorkout };
 }

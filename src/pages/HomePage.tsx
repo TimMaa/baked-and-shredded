@@ -4,7 +4,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDashboard } from "@/hooks/useDashboard";
-import { useRecommendation } from "@/hooks/useRecommendation";
+import { useSessionPlan } from "@/hooks/useSessionPlan";
+import { SessionPlanCard } from "@/components/sessions/SessionPlanCard";
 import { useRecovery, type MuscleRecovery } from "@/hooks/useRecovery";
 import { useActivities } from "@/hooks/useActivities";
 import { getMuscleGroupLabel, createDefaultMuscleRatings } from "@/lib/muscleGroups";
@@ -86,7 +87,7 @@ const BACKUP_REMINDER_DAYS = 14;
 export function HomePage() {
   const navigate = useNavigate();
   const { activeSession, lastSession, weekDays, loading } = useDashboard();
-  const recommendation = useRecommendation();
+  const sp = useSessionPlan();
   const { recovery, loading: recoveryLoading } = useRecovery();
   const { create: createActivity, refresh: refreshActivities } = useActivities();
 
@@ -189,31 +190,16 @@ export function HomePage() {
         </Card>
       )}
 
-      {recommendation && (
-        <Card>
-          <CardContent className="space-y-3 pt-4">
-            <div>
-              <p className="text-xs text-muted-foreground uppercase tracking-wide">Today's Workout</p>
-              <h2 className="text-lg font-semibold">{recommendation.workoutName}</h2>
-              <p className="text-sm text-muted-foreground mt-0.5">
-                {recommendation.loading ? (
-                  <span className="inline-flex items-center gap-1">
-                    <Loader2 className="size-3 animate-spin" /> Thinking...
-                  </span>
-                ) : (
-                  recommendation.reason
-                )}
-              </p>
-            </div>
-            <Button
-              className="w-full"
-              onClick={() => navigate(`/train?workoutId=${recommendation.workoutId}`)}
-              disabled={!!activeSession}
-            >
-              <Play className="size-4" /> Start Workout
+      {!activeSession && (
+        <SessionPlanCard
+          sp={sp}
+          editable={false}
+          action={sp.plan && (
+            <Button className="w-full" onClick={() => navigate("/train")}>
+              <Play className="size-4" /> Go to session
             </Button>
-          </CardContent>
-        </Card>
+          )}
+        />
       )}
 
       <div className="space-y-2">

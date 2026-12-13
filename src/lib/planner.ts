@@ -1,0 +1,381 @@
+import type { Activity, Exercise, Session, SessionSet, TargetUnit, UserPreferences } from "@/types";
+import { computeRecovery, statusForLoad, type MuscleRecovery, type RecoveryStatus } from "@/lib/recovery";
+import { computeProgression } from "@/hooks/usePreviousPerformance";
+import { DEFAULT_BAND_LEVEL, effectiveWeight, unitForLoadType } from "@/lib/load";
+import { canDoWith } from "@/lib/equipment";
+import { getMuscleGroupLabel } from "@/lib/muscleGroups";
+
+// The Session Planner (ADR 0006): today's Session Plan from history alone, so it works offline and is testable.
+
+export type PlanRole = "warmup" | "anchor" | "rotating";
+
+export interface PlanItem {
+  exerciseId: number;
+  role: PlanRole;
+  sets: number;
+  targetReps: number;
+  targetWeight: number | null;
+  targetUnit: TargetUnit;
+}
+
+export interface SessionPlan {
+  items: PlanItem[];
+  targetMinutes: number;
+}
+
+export interface PlanData {
+  exercises: Exercise[];
+  sessions: Session[];
+  sets: SessionSet[];
+  activities: Activity[];
+  prefs: UserPreferences;
+  now?: number;
+}
+
+export const DEFAULT_SECONDS_PER_SET = 95;
+export const TARGET_MINUTES = [20, 30, 45];
+export const ANCHORS_PER_SESSION = 2;
+export const DEFAULT_POOL_SIZE = 4;
+export const MIN_POOL = 3;
+export const MAX_POOL = 6;
+const SECONDS_SAMPLE = 10;
+const NO_REPEAT_SESSIONS = 2;
+const PLATEAU_SESSIONS = 3;
+const TARGET_SHARE = 0.15;
+const FRESHNESS: Record<RecoveryStatus, number> = { fresh: 1, recovering: 0.5, fatigued: 0 };
+
+interface Performance {
+  sessionId: number;
+  date: string;
+  sets: SessionSet[];
+}
+
+/** Everything the planner derives from the data once: history per Exercise, recovery, time per Set. */
+export interface PlanContext {
+  data: PlanData;
+  byId: Map<number, Exercise>;
+  /** Completed Sessions' Sets per Exercise, newest Session first. */
+  history: Map<number, Performance[]>;
+  /** Exercises done in the last 2 completed Sessions. */
+  recentIds: Set<number>;
+  recovery: MuscleRecovery[];
+  secondsPerSet: number;
+  warmupId: number | null;
+  poolIds: number[];
+}
+
+export function planContext(data: PlanData): PlanContext {
+  const now = data.now ?? Date.now();
+  const completed = data.sessions
+    .filter((s) => s.completedAt)
+    .sort((a, b) => b.completedAt!.localeCompare(a.completedAt!));
+  const order = new Map(completed.map((s, i) => [s.id!, i]));
+
+  const history = new Map<number, Performance[]>();
+  for (const set of data.sets) {
+    const i = order.get(set.sessionId);
+    if (i === undefined) continue;
+    const perfs = history.get(set.exerciseId) ?? [];
+    let perf = perfs.find((p) => p.sessionId === set.sessionId);
+    if (!perf) perfs.push((perf = { sessionId: set.sessionId, date: completed[i].completedAt!, sets: [] }));
+    perf.sets.push(set);
+    history.set(set.exerciseId, perfs);
+  }
+  for (const perfs of history.values()) {
+    perfs.sort((a, b) => b.date.localeCompare(a.date));
+    for (const p of perfs) p.sets.sort((a, b) => a.completedAt.localeCompare(b.completedAt));
+  }
+
+  const recentSessions = new Set(completed.slice(0, NO_REPEAT_SESSIONS).map((s) => s.id));
+  const recentIds = new Set(data.sets.filter((s) => recentSessions.has(s.sessionId)).map((s) => s.exerciseId));
+
+  const byId = new Map(data.exercises.map((e) => [e.id!, e]));
+  const usable = (id: number | null | undefined) => (id != null && byId.has(id) && !byId.get(id)!.archivedAt ? id : null);
+  const warmupId =
+    data.prefs.warmupExerciseId === undefined
+      ? usable(data.exercises.find((e) => !e.archivedAt && /rope skipping/i.test(e.name))?.id)
+      : usable(data.prefs.warmupExerciseId);
+
+  return {
+    data,
+    byId,
+    history,
+    recentIds,
+    recovery: computeRecovery({ ...data, now }),
+    secondsPerSet: secondsPerSet(completed),
+    warmupId,
+    poolIds: (data.prefs.anchorExerciseIds ?? []).filter((id) => usable(id) !== null && id !== warmupId),
+  };
+}
+
+/** Median seconds per logged Set over the last 10 completed Sessions; 95 s until there's history. */
+export function secondsPerSet(completed: Session[]): number {
+  const samples = completed
+    .filter((s) => s.setsCompleted > 0)
+    .slice(0, SECONDS_SAMPLE)
+    .map((s) => (new Date(s.completedAt!).getTime() - new Date(s.startedAt).getTime()) / 1000 / s.setsCompleted)
+    .filter((x) => x > 0)
+    .sort((a, b) => a - b);
+  if (samples.length === 0) return DEFAULT_SECONDS_PER_SET;
+  const mid = Math.floor(samples.length / 2);
+  return Math.round(samples.length % 2 ? samples[mid] : (samples[mid - 1] + samples[mid]) / 2);
+}
+
+/** Past Performances of an Exercise in its current unit (a Set's unit is fixed when logged, ADR 0004). */
+function performances(ctx: PlanContext, exercise: Exercise): Performance[] {
+  const unit = unitForLoadType(exercise.loadType);
+  return (ctx.history.get(exercise.id!) ?? [])
+    .map((p) => ({ ...p, sets: p.sets.filter((s) => s.targetUnit === unit) }))
+    .filter((p) => p.sets.length > 0);
+}
+
+/** Targets: the progression suggestion, otherwise the last logged targets, otherwise defaults by load type. */
+export function planItem(ctx: PlanContext, exercise: Exercise, role: PlanRole): PlanItem {
+  const unit = unitForLoadType(exercise.loadType);
+  const perfs = performances(ctx, exercise);
+  const last = perfs[0]?.sets.at(-1);
+  let sets = perfs[0] ? Math.min(perfs[0].sets.length, 5) : 3;
+  let reps = last ? last.targetReps : unit === "s" ? 1 : 10;
+  let weight = last ? last.targetWeight : unit === "s" ? 30 : unit === "band" ? DEFAULT_BAND_LEVEL : null;
+  if (last) {
+    const recent = perfs.slice(0, 5).map((p) => ({
+      sessionDate: p.date,
+      sets: p.sets.map((s) => ({ setNumber: s.setNumber, actualReps: s.actualReps, actualWeight: s.actualWeight })),
+    }));
+    const suggestion = computeProgression(recent, reps, weight, unit);
+    if (suggestion) {
+      reps = suggestion.suggestedReps;
+      weight = suggestion.suggestedWeight;
+    }
+  }
+  if (role === "warmup") sets = 1;
+  return { exerciseId: exercise.id!, role, sets, targetReps: reps, targetWeight: effectiveWeight(exercise.loadType, unit, weight), targetUnit: unit };
+}
+
+function lastDone(ctx: PlanContext, id: number): string {
+  return ctx.history.get(id)?.[0]?.date ?? ""; // never done sorts first
+}
+
+/** Share-weighted freshness of an Exercise's muscles (1 = all fresh) under the given loads. */
+function readiness(exercise: Exercise, loads: Map<string, number>): number {
+  let total = 0;
+  let score = 0;
+  for (const [group, rating] of Object.entries(exercise.focusAreas)) {
+    if (rating <= 0) continue;
+    total += rating;
+    score += rating * FRESHNESS[statusForLoad(loads.get(group) ?? 0)];
+  }
+  return total ? score / total : 1;
+}
+
+/** Counts a planned item as already done, so rotation fills around the Warm-up and Anchors. */
+function addLoad(loads: Map<string, number>, exercise: Exercise, sets: number) {
+  for (const [group, rating] of Object.entries(exercise.focusAreas)) {
+    if (rating > 0) loads.set(group, (loads.get(group) ?? 0) + rating * sets);
+  }
+}
+
+function itemSeconds(ctx: PlanContext, item: PlanItem): number {
+  return item.role === "warmup" && item.targetUnit === "s" ? (item.targetWeight ?? 0) * item.sets : item.sets * ctx.secondsPerSet;
+}
+
+function doable(ctx: PlanContext, e: Exercise): boolean {
+  return !e.archivedAt && canDoWith(e, ctx.data.prefs.availableEquipment);
+}
+
+/** Pool Anchors not in `taken`, least recently done first, fresher first on a tie. */
+function anchorCandidates(ctx: PlanContext, taken: Set<number>): Exercise[] {
+  const loads = new Map(ctx.recovery.map((r) => [r.group, r.load]));
+  return ctx.poolIds
+    .map((id) => ctx.byId.get(id)!)
+    .filter((e) => !taken.has(e.id!) && doable(ctx, e))
+    .sort((a, b) => lastDone(ctx, a.id!).localeCompare(lastDone(ctx, b.id!)) || readiness(b, loads) - readiness(a, loads));
+}
+
+/** Exercises rotation may pick: not the Warm-up or an Anchor, not "don't suggest", doable, not in the last 2 Sessions. */
+function rotationCandidates(ctx: PlanContext, taken: Set<number>, allowRecent = false): Exercise[] {
+  return ctx.data.exercises.filter(
+    (e) =>
+      !taken.has(e.id!) &&
+      e.id !== ctx.warmupId &&
+      !ctx.poolIds.includes(e.id!) &&
+      !e.noSuggest &&
+      doable(ctx, e) &&
+      (allowRecent || !ctx.recentIds.has(e.id!)),
+  );
+}
+
+/**
+ * Today's Session Plan: Warm-up, 2 Anchors, then Rotating Exercises for the rest of the target time.
+ * `keepAnchors` (Rebuild) keeps those Anchors; `avoid` skips these Exercises for rotation where possible.
+ */
+export function buildPlan(ctx: PlanContext, targetMinutes: number, opts: { keepAnchors?: number[]; avoid?: number[] } = {}): SessionPlan {
+  const items: PlanItem[] = [];
+  const taken = new Set<number>();
+  const loads = new Map(ctx.recovery.map((r) => [r.group, r.load]));
+  const push = (e: Exercise, role: PlanRole) => {
+    const item = planItem(ctx, e, role);
+    items.push(item);
+    taken.add(e.id!);
+    addLoad(loads, e, item.sets);
+  };
+
+  if (ctx.warmupId !== null) push(ctx.byId.get(ctx.warmupId)!, "warmup");
+  const kept = (opts.keepAnchors ?? []).map((id) => ctx.byId.get(id)).filter((e): e is Exercise => !!e && doable(ctx, e));
+  for (const e of kept.length ? kept : anchorCandidates(ctx, taken).slice(0, ANCHORS_PER_SESSION)) push(e, "anchor");
+
+  let budget = targetMinutes * 60 - items.reduce((sum, item) => sum + itemSeconds(ctx, item), 0);
+  const avoid = new Set(opts.avoid);
+  for (;;) {
+    let pool = rotationCandidates(ctx, taken).filter((e) => !avoid.has(e.id!));
+    if (pool.length === 0) pool = rotationCandidates(ctx, taken);
+    const best = pool.sort((a, b) => readiness(b, loads) - readiness(a, loads) || lastDone(ctx, a.id!).localeCompare(lastDone(ctx, b.id!)))[0];
+    if (!best) break;
+    const item = planItem(ctx, best, "rotating");
+    const seconds = itemSeconds(ctx, item);
+    if (seconds > budget) break;
+    budget -= seconds;
+    push(best, "rotating");
+  }
+  return { items, targetMinutes };
+}
+
+/** Up to 3 swaps for a plan item: the next pool Anchors for an Anchor, otherwise the most similar doable Exercises. */
+export function alternatives(ctx: PlanContext, plan: SessionPlan, index: number): PlanItem[] {
+  const item = plan.items[index];
+  const taken = new Set(plan.items.map((i) => i.exerciseId));
+  if (item.role === "anchor") return anchorCandidates(ctx, taken).slice(0, 3).map((e) => planItem(ctx, e, "anchor"));
+
+  const current = ctx.byId.get(item.exerciseId);
+  const loads = new Map(ctx.recovery.map((r) => [r.group, r.load]));
+  let pool = rotationCandidates(ctx, taken);
+  if (pool.length < 3) pool = rotationCandidates(ctx, taken, true);
+  return pool
+    .map((e) => ({ e, score: similarity(current?.focusAreas ?? {}, e.focusAreas) + readiness(e, loads) / 10 }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
+    .map(({ e }) => planItem(ctx, e, item.role));
+}
+
+/** Overlap of two muscle ratings, 0..1. */
+function similarity(a: Record<string, number>, b: Record<string, number>): number {
+  const groups = new Set([...Object.keys(a), ...Object.keys(b)]);
+  let overlap = 0;
+  let total = 0;
+  for (const g of groups) {
+    overlap += Math.min(a[g] ?? 0, b[g] ?? 0);
+    total += Math.max(a[g] ?? 0, b[g] ?? 0);
+  }
+  return total ? overlap / total : 0;
+}
+
+/** A saved draft with unusable items (missing, archived, "don't suggest" in rotation) swapped for their best alternative. */
+export function repairPlan(ctx: PlanContext, plan: SessionPlan): SessionPlan {
+  let repaired = plan;
+  plan.items.forEach((item, index) => {
+    const e = ctx.byId.get(item.exerciseId);
+    if (e && !e.archivedAt && !(item.role === "rotating" && e.noSuggest)) return;
+    const [alt] = alternatives(ctx, repaired, index);
+    repaired = { ...repaired, items: repaired.items.map((it, i) => (i === index ? alt ?? null : it)).filter((it): it is PlanItem => !!it) };
+  });
+  return repaired;
+}
+
+/** Plan minutes from the learned time per Set. */
+export function planMinutes(ctx: PlanContext, plan: SessionPlan): number {
+  return Math.round(plan.items.reduce((sum, item) => sum + itemSeconds(ctx, item), 0) / 60);
+}
+
+/** Muscle groups (≥15% of the Exercise) that are fatigued right now. */
+export function fatiguedMuscles(ctx: PlanContext, exerciseId: number): string[] {
+  const e = ctx.byId.get(exerciseId);
+  if (!e) return [];
+  const total = Object.values(e.focusAreas).reduce((a, b) => a + Math.max(b, 0), 0) || 1;
+  const status = new Map(ctx.recovery.map((r) => [r.group, r.status]));
+  return Object.entries(e.focusAreas)
+    .filter(([g, rating]) => rating / total >= TARGET_SHARE && status.get(g) === "fatigued")
+    .map(([g]) => g);
+}
+
+/** Best Set of a Performance as one comparable number: seconds, or load then reps. */
+function best(p: Performance): number {
+  return Math.max(...p.sets.map((s) => (s.targetUnit === "s" ? s.actualWeight ?? 0 : (s.actualWeight ?? 0) * 1000 + s.actualReps)));
+}
+
+/**
+ * Plateau: the last 3 Performances never beat the best one before them. Returns the latest Session id
+ * (the key for dismissing the hint until something new is logged), or null.
+ */
+export function plateau(ctx: PlanContext, exerciseId: number): number | null {
+  const e = ctx.byId.get(exerciseId);
+  if (!e) return null;
+  const perfs = performances(ctx, e);
+  if (perfs.length <= PLATEAU_SESSIONS) return null;
+  const before = Math.max(...perfs.slice(PLATEAU_SESSIONS).map(best));
+  return perfs.slice(0, PLATEAU_SESSIONS).every((p) => best(p) <= before) ? perfs[0].sessionId : null;
+}
+
+const loaded = (e: Exercise) => (e.loadType === "weighted" || e.loadType === "band" ? 1 : 0);
+
+/** Pool suggestion for first use: loaded Exercises first, then the most logged in the last 10 Sessions. */
+export function suggestAnchors(ctx: PlanContext): number[] {
+  const counts = new Map<number, number>();
+  const sessions = new Set(
+    ctx.data.sessions
+      .filter((s) => s.completedAt)
+      .sort((a, b) => b.completedAt!.localeCompare(a.completedAt!))
+      .slice(0, SECONDS_SAMPLE)
+      .map((s) => s.id),
+  );
+  for (const s of ctx.data.sets) if (sessions.has(s.sessionId)) counts.set(s.exerciseId, (counts.get(s.exerciseId) ?? 0) + 1);
+  return ctx.data.exercises
+    .filter((e) => !e.archivedAt && e.id !== ctx.warmupId && e.loadType !== "timed" && canDoWith(e, ctx.data.prefs.availableEquipment))
+    // Loaded Exercises first: an Anchor is there to carry progression.
+    .sort((a, b) => loaded(b) - loaded(a) || (counts.get(b.id!) ?? 0) - (counts.get(a.id!) ?? 0))
+    .slice(0, DEFAULT_POOL_SIZE)
+    .map((e) => e.id!);
+}
+
+function joinLabels(groups: string[]): string {
+  const labels = groups.map(getMuscleGroupLabel);
+  return labels.length <= 1 ? labels.join("") : `${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}`;
+}
+
+/** The muscles a plan's rotation mainly works, biggest first. */
+export function rotationFocus(ctx: PlanContext, plan: SessionPlan): string[] {
+  const emphasis = new Map<string, number>();
+  for (const item of plan.items.filter((i) => i.role === "rotating")) addLoad(emphasis, ctx.byId.get(item.exerciseId)!, item.sets);
+  const total = [...emphasis.values()].reduce((a, b) => a + b, 0) || 1;
+  return [...emphasis.entries()].filter(([, v]) => v / total >= TARGET_SHARE).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([g]) => g);
+}
+
+/** The calculated one-line reason (Gemini may reword it). */
+export function describePlan(ctx: PlanContext, plan: SessionPlan): string {
+  const anchors = plan.items.filter((i) => i.role === "anchor").map((i) => ctx.byId.get(i.exerciseId)?.name);
+  const focus = rotationFocus(ctx, plan);
+  const parts: string[] = [];
+  if (anchors.length) parts.push(`${anchors.join(" and ")} ${anchors.length > 1 ? "are" : "is"} due`);
+  if (focus.length) parts.push(`the rest works fresh ${joinLabels(focus)}`);
+  return parts.length ? `${parts.join(", ")}.`.replace(/^./, (c) => c.toUpperCase()) : "A plan from your library.";
+}
+
+// --- Draft: today's plan with edits, until it's started or the day ends ---
+
+export const DRAFT_KEY = "sessionPlanDraft";
+
+export function readDraft(today: string): SessionPlan | null {
+  try {
+    const draft = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "null");
+    return draft?.date === today && Array.isArray(draft.plan?.items) ? draft.plan : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveDraft(today: string, plan: SessionPlan) {
+  localStorage.setItem(DRAFT_KEY, JSON.stringify({ date: today, plan }));
+}
+
+export function clearDraft() {
+  localStorage.removeItem(DRAFT_KEY);
+}

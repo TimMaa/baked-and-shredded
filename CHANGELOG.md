@@ -4,6 +4,21 @@ What changed in each release of Baked & Shredded, written for the person using i
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-13
+
+### Added
+- The app now builds today's session for you. It shows on Today and Train: your warm-up, 2 Anchors (exercises that keep coming back so they can get heavier), then exercises for your freshest muscles, sized to 20, 30 or 45 minutes from how long your sets usually take. Weights and reps come from your last sessions, a step up when you've earned it.
+- The first time, you pick 3–6 Anchors (the app suggests 4). Change them and the warm-up in Settings.
+- Before starting you can swap an exercise (3 similar ones are offered), remove or add one, rebuild the rest, mark one "Don't suggest", or ask AI for something new. Your changes are kept until you start or the day ends.
+- An Anchor shows when its muscles are still tired, and when it hasn't progressed in 3 sessions.
+- In Progress, open a built session and tap "Save as workout" to keep it as a workout. Built sessions share one row in the workout table.
+- "Don't suggest in built sessions" in the exercise form, to undo it.
+
+### Changed
+- Saved workouts are under "Or use a saved workout" on Train, best fit for today first.
+- Ending a session before logging any set no longer saves it.
+- With no equipment selected in Settings, every exercise counts as possible.
+
 ## [1.7.0] - 2026-12-13
 
 ### Added
@@ -96,7 +111,8 @@ Back up before updating: this version converts your data once (see Settings → 
 
 First versioned release.
 
-[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.6.1...v1.7.0
 [1.6.1]: https://github.com/TimMaa/baked-and-shredded/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.5.0...v1.6.0

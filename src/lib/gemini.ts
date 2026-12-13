@@ -172,15 +172,15 @@ Use the EXACT exercise names as given above.`,
   };
 }
 
-// --- Feature 2: Workout Recommendation explanation ---
-// The Workout is picked deterministically (lib/recommendation.ts); Gemini only explains the pick.
+// --- Feature 2: Session Plan reason and "suggest something new" ---
+// The plan is built deterministically (lib/planner.ts, ADR 0006); Gemini only words the reason and, on request, proposes a new Exercise.
 
-export interface RecommendationContext {
-  workoutName: string;
-  /** Deterministic reason, used as the fallback and as a factual anchor. */
+export interface PlanContext {
+  exercises: string[];
+  /** Calculated reason, used as the fallback and as a factual anchor. */
   reason: string;
   targets: { muscle: string; status: string }[];
-  recentSessions: { workoutName: string; daysAgo: number }[];
+  recentSessions: { exercises: string[]; daysAgo: number }[];
   recentActivities: { name: string; daysAgo: number; durationMinutes: number }[];
 }
 
@@ -188,26 +188,51 @@ const ago = (days: number) => (days === 0 ? "today" : days === 1 ? "yesterday" :
 
 const MAX_SENTENCE = 200;
 
-/** One friendly sentence about today's pick. Throws if the answer is unusable, so the caller keeps the calculated reason. */
-export async function explainRecommendation(ctx: RecommendationContext): Promise<string> {
+export async function explainPlan(ctx: PlanContext): Promise<string> {
   const parsed = await askJson(
-    `You are a friendly strength coach. Today's workout has already been chosen: "${ctx.workoutName}". Explain in ONE short sentence (max 25 words) why it fits today. Don't suggest a different workout.
+    `You are a friendly strength coach. Today's session has already been built: ${ctx.exercises.join(", ")}. Explain in ONE short sentence (max 25 words) why it fits today. Don't suggest different exercises.
 
 Facts:
-- Main muscles of this workout and their recovery: ${ctx.targets.map((t) => `${t.muscle} (${t.status})`).join(", ") || "unknown"}
+- Muscles of the rotating exercises and their recovery: ${ctx.targets.map((t) => `${t.muscle} (${t.status})`).join(", ") || "unknown"}
 - Summary: ${ctx.reason}
-- Recent sessions: ${ctx.recentSessions.map((s) => `"${s.workoutName}" ${ago(s.daysAgo)}`).join("; ") || "none"}
+- Recent sessions: ${ctx.recentSessions.map((s) => `${s.exercises.join(", ")} ${ago(s.daysAgo)}`).join("; ") || "none"}
 - Recent activities: ${ctx.recentActivities.map((a) => `${a.name} ${a.durationMinutes}min ${ago(a.daysAgo)}`).join("; ") || "none"}`,
     { type: "object", properties: { sentence: { type: "string", maxLength: MAX_SENTENCE } }, required: ["sentence"] },
   );
   const sentence = String(parsed?.sentence ?? "").trim();
   if (!sentence || sentence.length > MAX_SENTENCE) throw new Error("Unusable explanation");
-  const lower = sentence.toLowerCase();
-  const namesOther = ctx.recentSessions.some(
-    (s) => s.workoutName !== ctx.workoutName && lower.includes(s.workoutName.toLowerCase()),
-  );
-  if (namesOther) throw new Error("Explanation names a different workout");
   return sentence;
+}
+
+export interface SuggestedExercise extends ExerciseClassification {
+  name: string;
+}
+
+/** A new Exercise (not in the library) for a rotating slot, working similar muscles with the available equipment. */
+export async function suggestNewExercise(input: {
+  replacing: string;
+  muscles: string[];
+  availableEquipment: string[];
+  libraryNames: string[];
+}): Promise<SuggestedExercise> {
+  const muscleList = ALL_MUSCLE_GROUPS.join(", ");
+  const parsed = await askJson(
+    `You are a strength and conditioning expert. Suggest ONE exercise to replace "${input.replacing}" in today's session. It should mainly work ${input.muscles.join(", ") || "similar muscles"}.
+${input.availableEquipment.length ? `Use only this equipment (or none): ${input.availableEquipment.join(", ")}.` : ""}
+It must NOT be one of these exercises the user already has: ${input.libraryNames.join(", ")}.
+- name: the exercise's common name
+- description: one sentence describing the exercise and its primary benefit
+- tip: one practical execution tip for correct form
+- focusAreas: rate each of these muscle groups 0-5 (0=not involved, 5=primary mover): ${muscleList}. The total should not exceed 25.
+${UNILATERAL_INSTRUCTION}
+${LOAD_TYPE_INSTRUCTION}
+${equipmentInstruction(input.availableEquipment)}`,
+    { type: "object", properties: { name: { type: "string" }, ...EXERCISE_FIELDS }, required: ["name", ...EXERCISE_REQUIRED] },
+  );
+  const name = String(parsed?.name ?? "").trim();
+  if (!name) throw new Error("Gemini sent an answer the app couldn't read. Try again.");
+  if (input.libraryNames.some((n) => n.toLowerCase() === name.toLowerCase())) throw new Error(`Gemini suggested ${name}, which is already in your library. Try again.`);
+  return { name, ...parseExercise(parsed, name) };
 }
 
 // --- Feature 3: Natural Language Workout Builder ---

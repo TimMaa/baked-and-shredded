@@ -5,7 +5,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn, toLocalDateKey } from "@/lib/utils";
-import { Trash2, ChevronDown, ChevronUp, Trophy, Calendar } from "lucide-react";
+import { Trash2, ChevronDown, ChevronUp, Trophy, Calendar, Save } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import * as db from "@/lib/db";
 import { ALL_MUSCLE_GROUPS, getMuscleGroupLabel } from "@/lib/muscleGroups";
 import type { SessionSet, Exercise, LoadType } from "@/types";
@@ -118,9 +119,25 @@ function VolumeTrends({ volumes }: { volumes: WeeklyVolume[] }) {
   );
 }
 
+/** Turns a built Session's plan into a saved Workout. */
+function SaveAsWorkout({ onSave }: { onSave: (name: string) => void }) {
+  const [name, setName] = useState("");
+  return (
+    <form
+      className="mt-3 flex gap-2"
+      onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSave(name.trim()); }}
+    >
+      <Input placeholder="Name, e.g. Upper body A" value={name} onChange={(e) => setName(e.target.value)} />
+      <Button type="submit" size="sm" variant="outline" disabled={!name.trim()}>
+        <Save className="size-3.5" /> Save as workout
+      </Button>
+    </form>
+  );
+}
+
 export function HistoryPage() {
   const [range, setRange] = useState<DateRange>("30");
-  const { sessions, workoutAnalytics, exerciseAnalytics, loading, removeSession } = useHistory(range);
+  const { sessions, workoutAnalytics, exerciseAnalytics, loading, removeSession, saveAsWorkout } = useHistory(range);
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [expandedSets, setExpandedSets] = useState<(SessionSet & { exerciseName: string; loadType?: LoadType })[]>([]);
   const [personalRecords, setPersonalRecords] = useState<PersonalRecordDisplay[]>([]);
@@ -371,6 +388,10 @@ export function HistoryPage() {
                       <p className="text-muted-foreground">Deviation</p>
                     </div>
                   </div>
+
+                  {expandedId === s.sessionId && s.generated && (
+                    <SaveAsWorkout onSave={(name) => saveAsWorkout(s.workoutId, name)} />
+                  )}
 
                   {expandedId === s.sessionId && expandedSets.length > 0 && (
                     <div className="mt-3 border-t pt-3 space-y-2">

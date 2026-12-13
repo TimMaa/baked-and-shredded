@@ -7,14 +7,17 @@ import { exportAllData, importData, getLastBackupAt } from "@/lib/dataTransfer";
 import * as db from "@/lib/db";
 import { libraryEquipment } from "@/lib/equipment";
 import { EquipmentPicker } from "@/components/workouts/EquipmentPicker";
-import type { UserPreferences } from "@/types";
+import { AnchorPicker } from "@/components/sessions/AnchorPicker";
+import { MIN_POOL, MAX_POOL, clearDraft } from "@/lib/planner";
+import type { Exercise, UserPreferences } from "@/types";
 
 export function SettingsPage() {
   const { theme, setTheme } = useTheme();
   const fileRef = useRef<HTMLInputElement>(null);
   const [importMessage, setImportMessage] = useState<{ success: boolean; text: string } | null>(null);
   const [prefs, setPrefs] = useState<UserPreferences | null>(null);
-  const [libraryTags, setLibraryTags] = useState<string[]>([]);
+  const [exercises, setExercises] = useState<Exercise[]>([]);
+  const libraryTags = libraryEquipment(exercises);
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [lastBackup, setLastBackup] = useState(getLastBackupAt);
 
@@ -31,25 +34,37 @@ export function SettingsPage() {
     setBackupNote(result === "downloaded" ? "Saved to Downloads." : null);
   };
 
-  const loadEquipment = useCallback(() => {
+  const loadSettings = useCallback(() => {
     db.getUserPreferences().then(setPrefs);
-    db.getActiveExercises().then((exercises) => setLibraryTags(libraryEquipment(exercises)));
+    db.getActiveExercises().then(setExercises);
   }, []);
-  useEffect(loadEquipment, [loadEquipment]);
+  useEffect(loadSettings, [loadSettings]);
 
-  const saveEquipment = useCallback(async (availableEquipment: string[]) => {
+  const savePrefs = useCallback(async (patch: Partial<UserPreferences>) => {
     if (!prefs) return;
-    const updated = { ...prefs, availableEquipment };
+    const updated = { ...prefs, ...patch };
     setPrefs(updated);
     await db.saveUserPreferences(updated);
+    clearDraft(); // today's plan is rebuilt with the new settings
   }, [prefs]);
+
+  // undefined = the default warm-up (Rope Skipping), as the planner reads it.
+  const warmupId = prefs?.warmupExerciseId === undefined
+    ? exercises.find((e) => /rope skipping/i.test(e.name))?.id ?? null
+    : prefs.warmupExerciseId;
+  const [anchors, setAnchors] = useState<number[] | null>(null);
+  const anchorIds = anchors ?? prefs?.anchorExerciseIds ?? [];
+  const changeAnchors = (ids: number[]) => {
+    setAnchors(ids);
+    if (ids.length >= MIN_POOL && ids.length <= MAX_POOL) savePrefs({ anchorExerciseIds: ids });
+  };
 
   const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const result = await importData(file);
     setImportMessage({ success: result.success, text: result.message });
-    if (result.success) loadEquipment();
+    if (result.success) { setAnchors(null); loadSettings(); }
     if (fileRef.current) fileRef.current.value = "";
     setTimeout(() => setImportMessage(null), 5000);
   };
@@ -83,11 +98,38 @@ export function SettingsPage() {
         </CardHeader>
         <CardContent className="space-y-3">
           <p className="text-xs text-muted-foreground">
-            Select what you have. Generated workouts only use this equipment.
+            Select what you have. Built sessions and generated workouts only use exercises you can do with it. Nothing selected means everything is allowed.
           </p>
           {prefs && (
-            <EquipmentPicker value={prefs.availableEquipment} options={libraryTags} onChange={saveEquipment} />
+            <EquipmentPicker value={prefs.availableEquipment} options={libraryTags} onChange={(availableEquipment) => savePrefs({ availableEquipment })} />
           )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm">Session Plan</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <label className="flex items-center justify-between gap-3 text-sm">
+            Warm-up
+            <select
+              className="max-w-[60%] rounded-md border bg-background px-2 py-1.5 text-sm"
+              value={warmupId ?? ""}
+              onChange={(e) => savePrefs({ warmupExerciseId: e.target.value ? Number(e.target.value) : null })}
+            >
+              <option value="">None</option>
+              {exercises.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+            </select>
+          </label>
+          <div className="space-y-2">
+            <p className="text-sm">Anchors</p>
+            <p className="text-xs text-muted-foreground">
+              Every session starts with the 2 done least recently, so they come back and can progress. Pick {MIN_POOL}–{MAX_POOL}.
+            </p>
+            {prefs && <AnchorPicker exercises={exercises} value={anchorIds} onChange={changeAnchors} />}
+            {(anchorIds.length < MIN_POOL) && <p className="text-xs text-warning">Pick at least {MIN_POOL} to save.</p>}
+          </div>
         </CardContent>
       </Card>
 

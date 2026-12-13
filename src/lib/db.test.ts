@@ -177,3 +177,50 @@ describe("updateExercise", () => {
   });
 });
 
+
+describe("Generated Workouts (ADR 0006)", () => {
+  async function setup() {
+    const exerciseId = await db.createExercise({ name: "Row", description: null, tip: null, focusAreas: {}, equipment: [], unilateral: false, loadType: "weighted" });
+    const templateId = await db.createWorkout({ name: "Pull", description: null });
+    const generatedId = await db.createWorkout({ name: "Built session", description: null, generatedAt: "2026-12-13T10:00:00Z" });
+    for (const workoutId of [templateId, generatedId]) {
+      await db.addWorkoutExercise({ workoutId, exerciseId, sets: 3, targetReps: 10, targetWeight: 20, targetUnit: "kg", orderIndex: 0 });
+    }
+    return { exerciseId, templateId, generatedId };
+  }
+
+  it("are not templates and stay frozen when an Exercise changes or goes", async () => {
+    const { exerciseId, templateId, generatedId } = await setup();
+    expect(db.isTemplate(await db.getWorkout(templateId))).toBe(true);
+    expect(db.isTemplate(await db.getWorkout(generatedId))).toBe(false);
+
+    await db.updateExercise({ ...(await db.getExercise(exerciseId))!, loadType: "band" });
+    expect((await db.getWorkoutExercises(templateId))[0].targetUnit).toBe("band");
+    expect((await db.getWorkoutExercises(generatedId))[0].targetUnit).toBe("kg");
+
+    await db.deleteExercise(exerciseId);
+    expect(await db.getWorkoutExercises(templateId)).toHaveLength(0);
+    expect(await db.getWorkoutExercises(generatedId)).toHaveLength(1);
+  });
+
+  it("a Session ended without Sets is deleted with its Generated Workout; a saved Workout stays", async () => {
+    const { templateId, generatedId } = await setup();
+    for (const workoutId of [generatedId, templateId]) {
+      const started = await db.createSession(workoutId, 3);
+      if (started.status !== "created") throw new Error("not created");
+      await db.discardSession(started.sessionId);
+    }
+    expect(await db.getAllSessions()).toHaveLength(0);
+    expect(await db.getWorkout(generatedId)).toBeUndefined();
+    expect(await db.getWorkoutExercises(generatedId)).toHaveLength(0);
+    expect(await db.getWorkout(templateId)).toBeDefined();
+  });
+
+  it("Save as workout turns a Generated Workout into a named template", async () => {
+    const { generatedId } = await setup();
+    await db.saveAsWorkout(generatedId, "Pull B");
+    const w = await db.getWorkout(generatedId);
+    expect(w).toMatchObject({ name: "Pull B", generatedAt: null });
+    expect(db.isTemplate(w)).toBe(true);
+  });
+});

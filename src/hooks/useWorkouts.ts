@@ -15,7 +15,7 @@ export function useWorkouts() {
   const refresh = useCallback(async () => {
     setLoading(true);
     const allWorkouts = await db.getAllWorkouts();
-    const activeWorkouts = allWorkouts.filter((w) => !w.archivedAt);
+    const activeWorkouts = allWorkouts.filter(db.isTemplate);
     const allExercises = await db.getAllExercises();
 
     const enriched: EnrichedWorkout[] = await Promise.all(
@@ -35,7 +35,7 @@ export function useWorkouts() {
   }, [refresh]);
 
   const create = useCallback(
-    async (workout: Omit<Workout, "id" | "createdAt" | "archivedAt">) => {
+    async (workout: Omit<Workout, "id" | "createdAt" | "archivedAt" | "generatedAt">) => {
       await db.createWorkout(workout);
       await refresh();
     },

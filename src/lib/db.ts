@@ -47,7 +47,7 @@ interface BakedDB {
 }
 
 const DB_NAME = "baked-and-shredded";
-const DB_VERSION = 6;
+const DB_VERSION = 7;
 
 let dbPromise: Promise<IDBPDatabase<BakedDB>> | null = null;
 
@@ -131,7 +131,7 @@ export function getDb(): Promise<IDBPDatabase<BakedDB>> {
             exercises: await transaction.objectStore("exercises").getAll(),
             workoutExercises: await transaction.objectStore("workoutExercises").getAll(),
             sessionSets: await transaction.objectStore("sessionSets").getAll(),
-            archivedWorkoutIds: new Set(workouts.filter((w) => w.archivedAt).map((w) => w.id!)),
+            frozenWorkoutIds: new Set(workouts.filter(isFrozen).map((w) => w.id!)),
           });
           for (const e of changed.exercises) await transaction.objectStore("exercises").put(e);
           for (const w of changed.workoutExercises) await transaction.objectStore("workoutExercises").put(w);
@@ -145,19 +145,42 @@ export function getDb(): Promise<IDBPDatabase<BakedDB>> {
           const current = await prefs.get(1);
           if (current) await prefs.put(normalizePreferences(current));
         }
+
+        if (oldVersion < 7) {
+          // Generated Workouts and "don't suggest" (ADR 0006). Reads stay tolerant for older backups.
+          for (const w of await transaction.objectStore("workouts").getAll()) {
+            if (w.generatedAt === undefined) await transaction.objectStore("workouts").put({ ...w, generatedAt: null });
+          }
+          for (const e of await transaction.objectStore("exercises").getAll()) {
+            if (e.noSuggest === undefined) await transaction.objectStore("exercises").put({ ...e, noSuggest: false });
+          }
+        }
       },
     });
   }
   return dbPromise;
 }
 
+// --- Workout predicates (ADR 0006): use these, never read archivedAt/generatedAt directly. ---
+
+/** A Workout the user picks and edits: not archived, not generated. Library, pickers, recommendation. */
+export function isTemplate(w: Workout | undefined): boolean {
+  return !!w && !w.archivedAt && !w.generatedAt;
+}
+
+/** A Workout whose plan must never change: archived, or a Generated Workout (it records what a Session planned). */
+export function isFrozen(w: Workout | undefined): boolean {
+  return !!w && (!!w.archivedAt || !!w.generatedAt);
+}
+
 // --- Exercises ---
 
 export async function createExercise(
-  exercise: Omit<Exercise, "id" | "createdAt" | "archivedAt">
+  exercise: Omit<Exercise, "id" | "createdAt" | "archivedAt" | "noSuggest"> & { noSuggest?: boolean }
 ): Promise<number> {
   const db = await getDb();
   return db.add("exercises", {
+    noSuggest: false,
     ...exercise,
     createdAt: new Date().toISOString(),
     archivedAt: null,
@@ -181,7 +204,7 @@ export async function getExercise(id: number): Promise<Exercise | undefined> {
   return db.get("exercises", id);
 }
 
-/** Saves an Exercise. A changed load type moves its plans in non-archived Workouts to the new unit (ADR 0004). */
+/** Saves an Exercise. A changed load type moves its plans in templates to the new unit (ADR 0004); frozen Workouts keep theirs. */
 export async function updateExercise(exercise: Exercise): Promise<void> {
   const db = await getDb();
   const tx = db.transaction(["exercises", "workoutExercises", "workouts"], "readwrite");
@@ -190,7 +213,7 @@ export async function updateExercise(exercise: Exercise): Promise<void> {
   if (before && before.loadType !== exercise.loadType) {
     for (const we of await tx.objectStore("workoutExercises").index("byExercise").getAll(exercise.id!)) {
       const workout = await tx.objectStore("workouts").get(we.workoutId);
-      const moved = !workout?.archivedAt && planForLoadType(we, exercise.loadType);
+      const moved = !isFrozen(workout) && planForLoadType(we, exercise.loadType);
       if (moved) await tx.objectStore("workoutExercises").put(moved);
     }
   }
@@ -198,7 +221,7 @@ export async function updateExercise(exercise: Exercise): Promise<void> {
 }
 
 /**
- * Removes the Exercise from all non-archived Workouts. If it has Session history it is
+ * Removes the Exercise from all templates (frozen Workouts keep it). If it has Session history it is
  * archived (kept so history resolves), otherwise deleted.
  */
 export async function deleteExercise(id: number): Promise<void> {
@@ -208,7 +231,7 @@ export async function deleteExercise(id: number): Promise<void> {
 
   for (const we of await tx.objectStore("workoutExercises").index("byExercise").getAll(id)) {
     const workout = await tx.objectStore("workouts").get(we.workoutId);
-    if (!workout?.archivedAt) await tx.objectStore("workoutExercises").delete(we.id!);
+    if (!isFrozen(workout)) await tx.objectStore("workoutExercises").delete(we.id!);
   }
 
   const exercise = await tx.objectStore("exercises").get(id);
@@ -224,10 +247,11 @@ export async function deleteExercise(id: number): Promise<void> {
 // --- Workouts ---
 
 export async function createWorkout(
-  workout: Omit<Workout, "id" | "createdAt" | "archivedAt">
+  workout: Omit<Workout, "id" | "createdAt" | "archivedAt" | "generatedAt"> & { generatedAt?: string | null }
 ): Promise<number> {
   const db = await getDb();
   return db.add("workouts", {
+    generatedAt: null,
     ...workout,
     createdAt: new Date().toISOString(),
     archivedAt: null,
@@ -250,6 +274,13 @@ export async function getWorkout(id: number): Promise<Workout | undefined> {
 export async function updateWorkout(workout: Workout): Promise<void> {
   const db = await getDb();
   await db.put("workouts", workout);
+}
+
+/** "Save as workout": a Generated Workout becomes a named template (and editable from then on). */
+export async function saveAsWorkout(workoutId: number, name: string): Promise<void> {
+  const db = await getDb();
+  const workout = await db.get("workouts", workoutId);
+  if (workout) await db.put("workouts", { ...workout, name, generatedAt: null });
 }
 
 /** Archives a Workout with Session history (keeping its Workout Exercises so past Sessions resolve), otherwise deletes it. */
@@ -356,6 +387,16 @@ export async function completeSession(
     session.completedAt = new Date().toISOString();
     await db.put("sessions", session);
   }
+}
+
+/** Deletes a Session with its Sets, and its Workout too if that was a Generated Workout used by no other Session (ADR 0006). Also ends a Session without Sets. */
+export async function discardSession(sessionId: number): Promise<void> {
+  const db = await getDb();
+  const session = await db.get("sessions", sessionId);
+  if (!session) return;
+  await deleteSession(sessionId);
+  const workout = await db.get("workouts", session.workoutId);
+  if (workout?.generatedAt && (await db.countFromIndex("sessions", "byWorkout", workout.id!)) === 0) await deleteWorkout(workout.id!);
 }
 
 export async function deleteSession(sessionId: number): Promise<void> {
@@ -468,6 +509,7 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   availableEquipment: [],
   restTimerSeconds: 90,
   weeklyFrequencyGoal: 3,
+  targetMinutes: 30,
 };
 
 export async function getUserPreferences(): Promise<UserPreferences> {

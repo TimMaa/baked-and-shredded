@@ -92,7 +92,7 @@ export async function loadRankedWorkouts(now = Date.now()): Promise<{ ranked: Ra
 
   const candidates: WorkoutCandidate[] = [];
   for (const w of workouts) {
-    if (w.archivedAt) continue;
+    if (!db.isTemplate(w)) continue;
     const wes = await db.getWorkoutExercises(w.id!);
     if (wes.length === 0) continue;
     const last = sessions

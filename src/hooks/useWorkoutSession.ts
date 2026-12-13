@@ -342,7 +342,9 @@ export function useWorkoutSession() {
 
   const endSession = useCallback(async () => {
     if (!sessionId) return;
-    await db.completeSession(sessionId, completedSets.length);
+    // No Sets: nothing happened, so don't keep an empty Session (or its Generated Workout, ADR 0006).
+    if (completedSets.length === 0) await db.discardSession(sessionId);
+    else await db.completeSession(sessionId, completedSets.length);
     setSessionId(null);
     setActiveSet(null);
     setExerciseProgress([]);

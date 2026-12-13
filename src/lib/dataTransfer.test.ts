@@ -77,6 +77,14 @@ describe("importData", () => {
     expect((await db.getAllExercises())[0].equipment).toBeNull(); // untagged stays untagged
   });
 
+  it("restores an older backup without generated Workouts or 'don't suggest' as templates and suggestible", async () => {
+    const result = await transfer.importData(exportFile({ ...validData, workouts: [{ id: 1, name: "Push", description: null, createdAt: "", archivedAt: null }] }));
+
+    expect(result.success).toBe(true);
+    expect(db.isTemplate(await db.getWorkout(1))).toBe(true);
+    expect((await db.getAllExercises())[0].noSuggest).toBeFalsy();
+  });
+
   it("rejects a file with a unit the app doesn't know", async () => {
     await seedExercise();
     const bad = { ...validData, workoutExercises: [{ id: 1, workoutId: 1, exerciseId: 7, sets: 3, targetReps: 10, targetWeight: 5, targetUnit: "lbs", order: 0 }] };

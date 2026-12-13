@@ -35,7 +35,7 @@ describe("inferLoadType", () => {
 
 describe("normalizeLoadData", () => {
   it("leaves Exercises that already have a load type alone", () => {
-    const r = normalizeLoadData({ exercises: [ex(1, "Band Row", { loadType: "weighted" })], workoutExercises: [we(1, 1, 5)], sessionSets: [], archivedWorkoutIds: new Set() });
+    const r = normalizeLoadData({ exercises: [ex(1, "Band Row", { loadType: "weighted" })], workoutExercises: [we(1, 1, 5)], sessionSets: [], frozenWorkoutIds: new Set() });
     expect(r).toEqual({ exercises: [], workoutExercises: [] });
   });
   it("turns live band plans into Medium band and skips archived Workouts", () => {
@@ -43,19 +43,19 @@ describe("normalizeLoadData", () => {
       exercises: [ex(1, "Band Pull-Apart")],
       workoutExercises: [we(1, 1, 0, 1), we(2, 1, 0, 2)],
       sessionSets: [],
-      archivedWorkoutIds: new Set([2]),
+      frozenWorkoutIds: new Set([2]),
     });
     expect(r.workoutExercises).toEqual([expect.objectContaining({ id: 1, targetUnit: "band", targetWeight: 3 })]);
   });
   it("fills a missing weighted target from the latest logged weight", () => {
     const sets = [set(1, 20, "2026-01-01"), set(1, 25, "2026-02-01")];
-    const r = normalizeLoadData({ exercises: [ex(1, "Goblet Squat", { equipment: ["Kettlebell"] })], workoutExercises: [we(1, 1, null)], sessionSets: sets, archivedWorkoutIds: new Set() });
+    const r = normalizeLoadData({ exercises: [ex(1, "Goblet Squat", { equipment: ["Kettlebell"] })], workoutExercises: [we(1, 1, null)], sessionSets: sets, frozenWorkoutIds: new Set() });
     expect(r.workoutExercises[0].targetWeight).toBe(25);
   });
   it("never changes logged Sets", () => {
     const sets = [set(1, 72)];
     const copy = structuredClone(sets);
-    normalizeLoadData({ exercises: [ex(1, "Push-Ups")], workoutExercises: [], sessionSets: sets, archivedWorkoutIds: new Set() });
+    normalizeLoadData({ exercises: [ex(1, "Push-Ups")], workoutExercises: [], sessionSets: sets, frozenWorkoutIds: new Set() });
     expect(sets).toEqual(copy);
   });
 });

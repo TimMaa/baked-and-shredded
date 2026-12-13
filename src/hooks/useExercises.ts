@@ -18,7 +18,7 @@ export function useExercises() {
   }, [refresh]);
 
   const create = useCallback(
-    async (exercise: Omit<Exercise, "id" | "createdAt" | "archivedAt">) => {
+    async (exercise: Parameters<typeof db.createExercise>[0]) => {
       await db.createExercise(exercise);
       await refresh();
     },

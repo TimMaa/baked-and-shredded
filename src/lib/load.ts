@@ -98,14 +98,14 @@ export function planForLoadType(we: WorkoutExercise, loadType: LoadType): Workou
 }
 
 /**
- * Sets a load type on every Exercise that lacks one and adjusts *plans* (non-archived Workout Exercises) to match.
+ * Sets a load type on every Exercise that lacks one and adjusts *plans* (Workout Exercises of non-frozen Workouts) to match.
  * Returns only changed records. Logged Sets are never changed: a Set's unit is fixed when it's logged (ADR 0004).
  * - band: kg plans become unit "band" at Medium
  * - weighted: a missing plan target is filled from the latest logged weight
  * - bodyweight: nothing is rewritten; weights are ignored at display and logging time
  */
-export function normalizeLoadData(data: LoadData & { archivedWorkoutIds: Set<number> }): Omit<LoadData, "sessionSets"> {
-  const { exercises, workoutExercises, sessionSets, archivedWorkoutIds } = data;
+export function normalizeLoadData(data: LoadData & { frozenWorkoutIds: Set<number> }): Omit<LoadData, "sessionSets"> {
+  const { exercises, workoutExercises, sessionSets, frozenWorkoutIds } = data;
   const changed: Omit<LoadData, "sessionSets"> = { exercises: [], workoutExercises: [] };
 
   for (const exercise of exercises) {
@@ -115,7 +115,7 @@ export function normalizeLoadData(data: LoadData & { archivedWorkoutIds: Set<num
     const loadType = inferLoadType(exercise, wes, sets);
     changed.exercises.push({ ...exercise, loadType });
 
-    const plans = wes.filter((w) => !archivedWorkoutIds.has(w.workoutId) && w.targetUnit === "kg");
+    const plans = wes.filter((w) => !frozenWorkoutIds.has(w.workoutId) && w.targetUnit === "kg");
     if (loadType === "band") {
       for (const w of plans) changed.workoutExercises.push(planForLoadType(w, loadType)!);
     } else if (loadType === "weighted") {

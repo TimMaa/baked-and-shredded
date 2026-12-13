@@ -1,4 +1,4 @@
-import { getDb, normalizePreferences } from "@/lib/db";
+import { getDb, isFrozen, normalizePreferences } from "@/lib/db";
 import { normalizeEquipment } from "@/lib/equipment";
 import { LOAD_TYPES, TARGET_UNITS, normalizeLoadData } from "@/lib/load";
 import type { Exercise, Workout, WorkoutExercise, Session, SessionSet, Activity, UserPreferences } from "@/types";
@@ -125,7 +125,7 @@ export async function importData(file: File): Promise<{ success: boolean; messag
     // Older backups predate load types: normalise them like the DB v5 migration does.
     const changed = normalizeLoadData({
       ...payload.data,
-      archivedWorkoutIds: new Set(payload.data.workouts.filter((w) => w.archivedAt).map((w) => w.id!)),
+      frozenWorkoutIds: new Set(payload.data.workouts.filter(isFrozen).map((w) => w.id!)),
     });
     const merge = <T extends { id?: number }>(rows: T[], updates: T[]) => {
       const byId = new Map(updates.map((u) => [u.id, u]));

@@ -20,6 +20,8 @@ export interface Exercise {
   createdAt: string;
   /** Set instead of deleting when the Exercise has Session history; hidden from pickers, kept for history. */
   archivedAt: string | null;
+  /** "Don't suggest": never picked as a Rotating Exercise. Still usable by hand. Missing before DB v7. */
+  noSuggest: boolean;
 }
 
 export interface Workout {
@@ -28,6 +30,8 @@ export interface Workout {
   description: string | null;
   createdAt: string;
   archivedAt: string | null;
+  /** Set on a Generated Workout (a started Session Plan, ADR 0006): hidden and frozen. "Save as workout" clears it. Missing before DB v7. */
+  generatedAt: string | null;
 }
 
 export interface WorkoutExercise {
@@ -76,6 +80,8 @@ export interface SessionHistory {
   sessionId: number;
   workoutId: number;
   workoutName: string;
+  /** Planned as a Session Plan (a Generated Workout) rather than a saved Workout. */
+  generated: boolean;
   startedAt: string;
   completedAt: string | null;
   totalSetsPlanned: number;
@@ -124,4 +130,10 @@ export interface UserPreferences {
   availableEquipment: string[];
   restTimerSeconds: number;
   weeklyFrequencyGoal: number;
+  /** Warm-up of every Session Plan. undefined = the default (Rope Skipping, if in the library), null = none. */
+  warmupExerciseId?: number | null;
+  /** The Anchor pool (3-6). undefined until the user has confirmed it once. */
+  anchorExerciseIds?: number[];
+  /** Target time of a Session Plan in minutes (20, 30 or 45). */
+  targetMinutes: number;
 }

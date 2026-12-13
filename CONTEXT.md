@@ -27,7 +27,13 @@ The Exercise that always opens a Session Plan, chosen in Settings (default Rope 
 An Exercise from the user's Anchor pool (4 by default, 3–6), meant to get progressively heavier. Every Session Plan has 2 Anchors, the least recently done from the pool, so with 4 they alternate in pairs (AB, CD, AB …). That's intended. The pool changes only when the user edits it. After 3 Sessions without progress, the app suggests a swap.
 
 **Rotating Exercise**:
-Any other Exercise in a Session Plan. Chosen by the freshest muscles (counting the planned Warm-up and Anchors as already done), none from the last 2 Sessions, least recently done first (never-done Exercises included). An Exercise marked "don't suggest" is never picked, but can still be added by hand or used in Workouts.
+Any other Exercise in a Session Plan. Chosen by the freshest muscles (counting the planned Warm-up and Anchors as already done), none from the last 2 Sessions, least recently done first (never-done Exercises included). Pool Anchors are never picked for rotation. An Exercise marked "don't suggest" is never picked, but can still be added by hand or used in Workouts.
+
+**Time per Set**:
+The median of (Session duration ÷ Sets logged) over the last 10 completed Sessions, 95 s until there's history. Sizes a Session Plan to its target time (20, 30 or 45 min); a timed Warm-up counts with its own seconds.
+
+**Plateau**:
+An Anchor whose last 3 Performances never beat its best before them (load first, then reps; seconds for timed). The plan card says so until the hint is dismissed or a new Performance is logged.
 
 **Workout Exercise**:
 The join between a Workout and an Exercise: target sets, target reps, target weight/time, and its position (order index) within the workout.
@@ -50,13 +56,13 @@ _Avoid_: unit (the unit belongs to a Workout Exercise or Set; the load type belo
 A resistance band's strength on a scale of 5: Extra light, Light, Medium, Heavy, Extra heavy. Stored as 1-5 in the weight field of Workout Exercises and Sets with unit "band". Band progression moves one level up after hitting the target twice, then adds reps at Extra heavy.
 
 **Equipment**:
-Tags on an Exercise naming what's needed to perform it: short, lowercase, singular nouns ("dumbbell", "resistance band", "bench"). An empty list means no equipment is needed; an Exercise whose equipment was never set is *untagged* (older data), and counts as doable with anything. **Available equipment** is the user's own list of tags, picked in Settings from the tags the library already uses or added freely. An Exercise is doable when every tag it needs is available.
+Tags on an Exercise naming what's needed to perform it: short, lowercase, singular nouns ("dumbbell", "resistance band", "bench"). An empty list means no equipment is needed; an Exercise whose equipment was never set is *untagged* (older data), and counts as doable with anything. **Available equipment** is the user's own list of tags, picked in Settings from the tags the library already uses or added freely. An Exercise is doable when every tag it needs is available. While no available equipment is set (an empty list), every Exercise counts as doable: empty means "not set up", not "nothing".
 _Avoid_: free-text equipment (before DB v6 available equipment was a sentence; it is now split into tags)
 
 ### Training
 
 **Session**:
-One instance of performing a Workout, from start to (optional) completion — tracks planned vs. completed set counts, start/complete timestamps, RPE (rate of perceived exertion), and notes.
+One instance of performing a Workout, from start to (optional) completion — tracks planned vs. completed set counts, start/complete timestamps, RPE (rate of perceived exertion), and notes. A Session ended without any Set isn't kept.
 _Avoid_: Workout (see above), workout log
 
 **Active Session**:
@@ -105,7 +111,7 @@ Per muscle group, the remaining fatigue (load) from the last 7 days: every Set a
 ### AI coaching
 
 **Workout Recommendation**:
-Which *existing* Workout to do today, picked by calculation (see Muscle Recovery): mostly by how fresh the muscle groups it works are, partly by how long ago it was last done. Gemini, if configured, only rewords the reason; it never picks (ADR 0003). Shown on Today and preselected on Train.
+The order of the saved Workouts under "Or use a saved workout" on Train, by calculation (see Muscle Recovery): mostly by how fresh the muscle groups each works are, partly by how long ago it was last done (ADR 0003). The top one is marked "best fit today". Since the Session Plan (ADR 0006) it no longer picks what Today shows.
 _Avoid_: Workout Generation (below) — a Recommendation picks among existing Workouts, it never creates one
 
 **Workout Generation**:

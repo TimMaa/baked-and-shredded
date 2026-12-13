@@ -70,3 +70,21 @@ it("v6 migration turns free-text equipment into tags and drops personalRecords",
   expect(conn.objectStoreNames.contains("personalRecords" as never)).toBe(false);
   conn.close();
 });
+
+it("v7 migration marks Workouts as not generated and Exercises as suggestible", async () => {
+  const v6 = await openDB(DB_NAME, 6, {
+    upgrade(db) {
+      for (const name of STORES.filter((s) => s !== "personalRecords")) db.createObjectStore(name, { keyPath: "id", autoIncrement: true });
+    },
+  });
+  await v6.add("workouts", { id: 1, name: "Push", archivedAt: null, createdAt: "" });
+  await v6.add("exercises", { id: 1, name: "Push-Ups", focusAreas: {}, unilateral: false, archivedAt: null, loadType: "bodyweight", createdAt: "" });
+  v6.close();
+
+  vi.resetModules();
+  const db = await import("./db");
+  expect(await db.getWorkout(1)).toMatchObject({ generatedAt: null });
+  expect(db.isTemplate(await db.getWorkout(1))).toBe(true);
+  expect(await db.getExercise(1)).toMatchObject({ noSuggest: false });
+  (await db.getDb()).close();
+});

@@ -22,6 +22,7 @@ export function ExercisesPage() {
   const [tip, setTip] = useState("");
   const [muscleRatings, setMuscleRatings] = useState<MuscleRatings>(createDefaultMuscleRatings());
   const [unilateral, setUnilateral] = useState(false);
+  const [noSuggest, setNoSuggest] = useState(false);
   const [loadType, setLoadType] = useState<LoadType>("bodyweight");
   const [equipment, setEquipment] = useState<string[] | null>(null);
   const [tagging, setTagging] = useState("");
@@ -140,6 +141,7 @@ export function ExercisesPage() {
     setTip("");
     setMuscleRatings(createDefaultMuscleRatings());
     setUnilateral(false);
+    setNoSuggest(false);
     setLoadType("bodyweight");
     setEquipment(null);
     setEditingId(null);
@@ -159,6 +161,7 @@ export function ExercisesPage() {
         unilateral,
         loadType,
         equipment,
+        noSuggest,
       });
     }
     resetForm();
@@ -171,6 +174,7 @@ export function ExercisesPage() {
     setTip(ex.tip || "");
     setMuscleRatings(ex.focusAreas);
     setUnilateral(ex.unilateral ?? false);
+    setNoSuggest(!!ex.noSuggest);
     setLoadType(ex.loadType);
     setEquipment(ex.equipment);
     setShowAdvanced(true);
@@ -424,6 +428,10 @@ export function ExercisesPage() {
               />
               Unilateral — a set is one rep on each side
             </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={noSuggest} onChange={(e) => setNoSuggest(e.target.checked)} />
+              Don't suggest in built sessions
+            </label>
             <div className="flex gap-2">
               <Button onClick={handleEditSubmit} className="flex-1">Update</Button>
               <Button variant="ghost" onClick={resetForm}>Cancel</Button>
@@ -477,6 +485,9 @@ export function ExercisesPage() {
                     <Badge variant="outline" className="text-[10px] font-normal">{LOAD_TYPE_LABELS[ex.loadType]}</Badge>
                     {ex.unilateral && (
                       <Badge variant="outline" className="text-[10px] font-normal">Each side</Badge>
+                    )}
+                    {ex.noSuggest && (
+                      <Badge variant="outline" className="text-[10px] font-normal">Not suggested</Badge>
                     )}
                   </h3>
                   {ex.description && (

@@ -1,6 +1,6 @@
 # Dynamic Sessions are built as hidden Generated Workouts
 
-Status: accepted (design, #19). Implemented by #22.
+Status: accepted (design, #19). Implemented by #22 in v1.8.0.
 
 Training moved away from fixed Workouts: since August 2026 about 1.7 Sessions a week, 7 Exercises and 20 Sets each, 39 different Exercises, and nothing repeated except the Rope Skipping warm-up. Weights stayed flat. The app now builds each day's Session instead of asking which Workout to do.
 
@@ -50,3 +50,12 @@ Gemini doesn't build the plan. It writes the one-line reason, and on request ("s
 - Generated Workouts accumulate (about 90 a year). They're hidden from the Library and pickers and grouped as "Built sessions" in Progress.
 - Equipment filtering needs every Exercise tagged first (#20 before #22).
 - The Workout Recommendation (ADR 0003) becomes the sorter for the "use a saved workout" list.
+
+## Implementation notes (#22)
+
+- The planner is pure (`lib/planner.ts`); `useSessionPlan` loads data, keeps the draft and starts the plan. Today and Train share both.
+- Rotation never picks a pool Anchor, and stops when the next pick doesn't fit the time left. It doesn't relax the "not in the last 2 Sessions" rule to fill time.
+- No available equipment set means no filter (`canDoWith`), so a fresh install and the existing data get full plans.
+- A Session ended without Sets is deleted for saved Workouts too, not only built ones: an empty Session only skewed Completion Rates. A discarded plan comes back as today's draft, edits included.
+- The Gemini reason is cached per plan for the browser session, so each edit costs at most one call.
+- Changing the Warm-up, Anchors or equipment in Settings drops today's draft.

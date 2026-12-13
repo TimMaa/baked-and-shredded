@@ -42,8 +42,8 @@ src/
   index.css             Tailwind imports, theme tokens, light/dark variables
 
   pages/                Route-level components
-    HomePage.tsx          Today (/): Today's Workout, active/last session, week strip, Muscle Recovery, log Activity, backup reminder
-    ExecutePage.tsx       Train (/train): pick a Workout (recommendation preselected), live session, auto-advance, exercise switch, stopwatch
+    HomePage.tsx          Today (/): Session Plan (read-only), active/last session, week strip, Muscle Recovery, log Activity, backup reminder
+    ExecutePage.tsx       Train (/train): edit and start the Session Plan, or a saved Workout (ranked), live session, auto-advance, exercise switch, stopwatch
     HistoryPage.tsx       Progress (/progress): PRs from Sets, sessions with drill-down, workout and deviation analytics
     ExerciseDrilldownPage.tsx Progress for one Exercise (/progress/exercise/:id)
     LibraryPage.tsx       Library (/library): tabs for ExercisesPage and WorkoutsPage (not routes of their own)
@@ -56,7 +56,7 @@ src/
     ui/                 shadcn components (generated, don't hand-edit)
     layout/             AppShell, BottomNav
     workouts/           MuscleGroupSelector, MuscleGroupCoverage, ExerciseSelector, LoadInput (kg/s number or band level), EquipmentPicker (tag chips + free add)
-    sessions/           SessionStopwatch
+    sessions/           SessionStopwatch, SessionPlanCard (plan list, edits, first-use Anchor setup), AnchorPicker
 
   hooks/
     useExercises.ts     CRUD for exercises
@@ -64,7 +64,7 @@ src/
     useWorkoutDetail.ts Single workout: exercises, add/remove/reorder/inline-edit params
     useWorkoutSession.ts Session state machine: start, resume, auto-advance, end
     usePreviousPerformance.ts "Last time" and progression hint from Exercise history
-    useRecommendation.ts Today's Workout for Today and Train; Gemini rewords the reason (cached per session)
+    useSessionPlan.ts   Today's Session Plan for Today and Train: draft, edits, Gemini reason, start as a Generated Workout
     useRecovery.ts      Muscle Recovery for Today (computeRecovery over stored data)
     useDashboard.ts     Today: active Session, last Session summary, week strip
     useActivities.ts    Activity CRUD
@@ -75,7 +75,8 @@ src/
     db.ts               IndexedDB singleton via `idb`, versioned migrations in `upgrade`. All CRUD, getActiveSession(), createSession() (refuses a second Active Session), getRecentPerformances() (Exercise history), soft-delete (archive) for Workouts/Exercises with history
     muscleGroups.ts     13 muscle groups, 25-point budget, rating utilities
     recovery.ts         computeRecovery(): per-muscle fatigue from Sets + Activities (decay model, thresholds)
-    recommendation.ts   rankWorkouts()/loadRankedWorkouts(): Workout Recommendation (ADR 0003)
+    planner.ts          Session Planner (ADR 0006): buildPlan(), alternatives(), repairPlan(), plateau(), time per Set, draft in localStorage
+    recommendation.ts   rankWorkouts()/loadRankedWorkouts(): orders saved Workouts on Train (ADR 0003)
     load.ts             Load type: formatLoad()/formatSet() (the one place loads become text), band levels, normalizeLoadData() for the v5 migration and import (ADR 0004)
     equipment.ts        Equipment tags: normalizeEquipment() (lowercase singular, 'none' dropped), libraryEquipment(), canDoWith()
     gemini.ts           All Gemini calls via askJson() (see External APIs)
@@ -94,7 +95,7 @@ src/
 
 **Inline editing**: Workout exercise parameters (sets/reps/weight/unit) are editable in-place via pencil icon on WorkoutDetailPage.
 
-**Data model**: IndexedDB version 6, 7 stores — `exercises`, `workouts`, `workoutExercises` (indexes: byWorkout, byExercise), `sessions` (indexes: byWorkout, byStartedAt), `sessionSets` (indexes: bySession, byExercise), `activities` (index: byPerformedAt), and `userPreferences` (available equipment as tags). Exercise `equipment` is a tag list, `null` when untagged. v6 dropped the never-written `personalRecords` store; older backups that carry it still import.
+**Data model**: IndexedDB version 7, 7 stores — `exercises`, `workouts`, `workoutExercises` (indexes: byWorkout, byExercise), `sessions` (indexes: byWorkout, byStartedAt), `sessionSets` (indexes: bySession, byExercise), `activities` (index: byPerformedAt), and `userPreferences` (available equipment as tags). Exercise `equipment` is a tag list, `null` when untagged; Exercise `noSuggest` keeps it out of rotation. Workout `generatedAt` marks a Generated Workout: check Workouts only through `isTemplate()`/`isFrozen()` in `db.ts`, never `archivedAt` directly (ADR 0006). Session Plan settings (warm-up, Anchor pool, target time) live in `userPreferences`. v6 dropped the never-written `personalRecords` store; older backups that carry it still import.
 
 **Routing**: React Router DOM v7, classic `BrowserRouter` + `Routes` + `Route`. No data routers, no loaders, no code splitting.
 
@@ -134,7 +135,7 @@ OxLint (not ESLint). Config in `.oxlintrc.json`. No formatter, no pre-commit hoo
 
 ## Testing
 
-Vitest: IndexedDB logic (`db.test.ts`, `db.migration.test.ts`, `dataTransfer.test.ts`) and pure logic (`load`, `equipment`, `recovery`, `recommendation`, `utils`, progression in `hooks/usePreviousPerformance.test.ts`). Config in `vitest.config.ts`. This isn't a blanket "write tests" mandate, just infrastructure for testing IndexedDB logic against `fake-indexeddb` when a seam calls for it.
+Vitest: IndexedDB logic (`db.test.ts`, `db.migration.test.ts`, `dataTransfer.test.ts`) and pure logic (`load`, `equipment`, `planner`, `recovery`, `recommendation`, `utils`, progression in `hooks/usePreviousPerformance.test.ts`). Config in `vitest.config.ts`. This isn't a blanket "write tests" mandate, just infrastructure for testing IndexedDB logic against `fake-indexeddb` when a seam calls for it.
 
 ## PWA
 
@@ -150,7 +151,7 @@ VITE_GEMINI_API_KEY=your_gemini_api_key_here
 
 Vite inlines `VITE_*` values into the bundle. The Gemini key is acceptable there only because the whole site is behind Cloudflare Access (ADR 0002). Don't add other secrets.
 
-API client: `src/lib/gemini.ts` — Google Gemini AI (`gemini-3.1-flash-lite`, `@google/genai` SDK) for exercise and activity classification, workout generation and the recommendation sentence. Every call goes through `askJson(prompt, schema)`: JSON-schema output, a 90 s deadline, and errors rethrown with a message the UI shows as is. The schema is a request, not a guarantee, so results are still validated (`normalizeMuscleRatings`, load type, band level). Pages show AI failures inline (`role="alert"`); only the recommendation falls back quietly to its calculated reason.
+API client: `src/lib/gemini.ts` — Google Gemini AI (`gemini-3.1-flash-lite`, `@google/genai` SDK) for exercise and activity classification, workout generation, the Session Plan's reason and "something new" for a rotating slot. Every call goes through `askJson(prompt, schema)`: JSON-schema output, a 90 s deadline, and errors rethrown with a message the UI shows as is. The schema is a request, not a guarantee, so results are still validated (`normalizeMuscleRatings`, load type, band level). Pages show AI failures inline (`role="alert"`); only the plan's reason falls back quietly to its calculated one.
 
 ## Deployment
 

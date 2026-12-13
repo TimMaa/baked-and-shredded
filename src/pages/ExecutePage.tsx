@@ -2,7 +2,9 @@ import { useState, useEffect, useCallback } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useWorkoutSession } from "@/hooks/useWorkoutSession";
 import { usePreviousPerformance } from "@/hooks/usePreviousPerformance";
-import { useRecommendation } from "@/hooks/useRecommendation";
+import { useSessionPlan } from "@/hooks/useSessionPlan";
+import { SessionPlanCard } from "@/components/sessions/SessionPlanCard";
+import { loadRankedWorkouts } from "@/lib/recommendation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -21,7 +23,7 @@ import { calendarDaysAgo } from "@/lib/utils";
 import { formatLoad, formatSet } from "@/lib/load";
 import { LoadInput } from "@/components/workouts/LoadInput";
 import type { Workout, WorkoutExercise, Exercise, LoadType } from "@/types";
-import { Play, Square, Check, AlertTriangle, BarChart3, Shuffle, Sparkles, TrendingUp, Lightbulb } from "lucide-react";
+import { Play, Square, Check, AlertTriangle, BarChart3, Shuffle, Sparkles, TrendingUp, Lightbulb, ChevronDown, ChevronUp } from "lucide-react";
 
 interface WorkoutOption extends Workout {
   exercises: (WorkoutExercise & { exerciseName: string; exerciseTip: string | null; unilateral: boolean; loadType: LoadType })[];
@@ -38,6 +40,8 @@ export function ExecutePage() {
   const [deviationWeight, setDeviationWeight] = useState("");
   const [showEndConfirm, setShowEndConfirm] = useState(false);
   const [showExercisePicker, setShowExercisePicker] = useState(false);
+  const [showSaved, setShowSaved] = useState(false);
+  const [starting, setStarting] = useState(false);
 
   const {
     sessionId, activeSet, completedSets,
@@ -47,13 +51,9 @@ export function ExecutePage() {
     startStopwatch, pauseStopwatch, resetStopwatch,
   } = useWorkoutSession();
 
-  const recommendation = useRecommendation();
+  const sp = useSessionPlan();
 
-  const activeExerciseTip = activeSet
-    ? workouts
-        .flatMap((w) => w.exercises)
-        .find((e) => e.id === activeSet.workoutExerciseId)?.exerciseTip ?? null
-    : null;
+  const activeExerciseTip = activeSet ? sp.exercise(activeSet.exerciseId)?.tip ?? null : null;
 
   const { previous, suggestion } = usePreviousPerformance(
     activeSet?.exerciseId ?? null,
@@ -93,7 +93,12 @@ export function ExecutePage() {
         };
       })
     );
-    const filtered = options.filter((w) => w.exercises.length > 0 && !w.archivedAt);
+    // Saved Workouts, best first by the Workout Recommendation (ADR 0003).
+    const { ranked } = await loadRankedWorkouts(now);
+    const rank = new Map(ranked.map((r, i) => [r.workoutId, i]));
+    const filtered = options
+      .filter((w) => w.exercises.length > 0 && db.isTemplate(w))
+      .sort((a, b) => (rank.get(a.id!) ?? Infinity) - (rank.get(b.id!) ?? Infinity));
     setWorkouts(filtered);
 
     const preselect = searchParams.get("workoutId");
@@ -101,6 +106,7 @@ export function ExecutePage() {
       const id = Number(preselect);
       if (filtered.some((w) => w.id === id)) {
         setSelectedWorkoutId(id);
+        setShowSaved(true);
       }
     }
 
@@ -113,6 +119,13 @@ export function ExecutePage() {
     const w = workouts.find((w) => w.id === selectedWorkoutId);
     if (!w) return;
     await startSession(w.id!, w.exercises);
+  };
+
+  const handleStartPlan = async () => {
+    setStarting(true);
+    const started = await sp.start();
+    if (started) await startSession(started.workoutId, started.exercises);
+    setStarting(false);
   };
 
   const handleConfirmExpected = async () => {
@@ -139,21 +152,18 @@ export function ExecutePage() {
   };
 
   const handleEndSession = async () => {
+    const discarded = completedSets.length === 0;
     await endSession();
     setShowEndConfirm(false);
+    if (discarded) sp.keepDraft();
+    await sp.reload(); // the next plan counts this Session
+    await loadWorkouts();
   };
 
   const handleSwitchExercise = (workoutExerciseId: number) => {
     selectNextSet(workoutExerciseId);
     setShowExercisePicker(false);
   };
-
-  // Preselect today's recommendation unless a Workout was passed in (e.g. from Today).
-  useEffect(() => {
-    if (recommendation && !searchParams.get("workoutId")) {
-      setSelectedWorkoutId((current) => current ?? recommendation.workoutId);
-    }
-  }, [recommendation, searchParams]);
 
   // Loading / resuming state
   if (isResuming) {
@@ -168,62 +178,69 @@ export function ExecutePage() {
     return (
       <div className="space-y-6">
         <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-bold">Execute Workout</h1>
+          <h1 className="text-2xl font-bold">Train</h1>
           <Link to="/progress" className="text-sm text-muted-foreground hover:text-foreground">
             <BarChart3 className="inline size-4 mr-1" />Progress
           </Link>
         </div>
-        <Card>
-          <CardHeader><CardTitle>Select Workout</CardTitle></CardHeader>
-          <CardContent className="space-y-2">
-            {recommendation && (
-              <div className="mb-3 rounded-md border border-primary/30 bg-primary/5 p-2.5">
-                <div className="flex items-center gap-1.5 text-xs font-medium text-primary">
-                  <Sparkles className="size-3" /> Recommended: {recommendation.workoutName}
-                </div>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {recommendation.loading ? "Thinking..." : recommendation.reason}
-                </p>
-              </div>
-            )}
-            {workouts.map((w) => (
-              <label
-                key={w.id}
-                className="flex cursor-pointer items-center gap-3 rounded-md border p-3 transition-colors hover:bg-accent has-[:checked]:border-primary has-[:checked]:bg-primary/5"
-              >
-                <input
-                  type="radio"
-                  name="workout"
-                  checked={selectedWorkoutId === w.id}
-                  onChange={() => setSelectedWorkoutId(w.id!)}
-                  className="accent-primary"
-                />
-                <div>
-                  <p className="font-medium">{w.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {w.exercises.length} exercises
-                    {w.lastTrainedDaysAgo != null && (
-                      <> · last trained {w.lastTrainedDaysAgo === 0 ? "today" : `${w.lastTrainedDaysAgo}d ago`}</>
-                    )}
-                  </p>
-                </div>
-              </label>
-            ))}
-            {workouts.length === 0 && (
-              <p className="text-sm text-muted-foreground text-center py-4">
-                No workouts with exercises. <Link to="/library" className="text-primary">Create one</Link>
-              </p>
-            )}
-          </CardContent>
-        </Card>
-        <Button
-          onClick={handleStart}
-          disabled={!selectedWorkoutId}
-          className="w-full"
-          size="lg"
+        <SessionPlanCard
+          sp={sp}
+          editable
+          action={sp.plan && (
+            <Button onClick={handleStartPlan} disabled={starting || sp.plan.items.length === 0} className="w-full" size="lg">
+              <Play className="size-4" /> Start session
+            </Button>
+          )}
+        />
+        <button
+          type="button"
+          onClick={() => setShowSaved(!showSaved)}
+          aria-expanded={showSaved}
+          className="flex w-full items-center justify-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
-          <Play className="size-4" /> Start Workout
-        </Button>
+          {showSaved ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />} Or use a saved workout
+        </button>
+        {showSaved && (
+          <Card>
+            <CardHeader><CardTitle>Saved workouts</CardTitle></CardHeader>
+            <CardContent className="space-y-2">
+              {workouts.map((w, i) => (
+                <label
+                  key={w.id}
+                  className="flex cursor-pointer items-center gap-3 rounded-md border p-3 transition-colors hover:bg-accent has-[:checked]:border-primary has-[:checked]:bg-primary/5"
+                >
+                  <input
+                    type="radio"
+                    name="workout"
+                    checked={selectedWorkoutId === w.id}
+                    onChange={() => setSelectedWorkoutId(w.id!)}
+                    className="accent-primary"
+                  />
+                  <div>
+                    <p className="font-medium">
+                      {w.name}
+                      {i === 0 && <span className="ml-1.5 inline-flex items-center gap-0.5 text-xs font-normal text-primary"><Sparkles className="size-3" /> best fit today</span>}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {w.exercises.length} exercises
+                      {w.lastTrainedDaysAgo != null && (
+                        <> · last trained {w.lastTrainedDaysAgo === 0 ? "today" : `${w.lastTrainedDaysAgo}d ago`}</>
+                      )}
+                    </p>
+                  </div>
+                </label>
+              ))}
+              {workouts.length === 0 && (
+                <p className="text-sm text-muted-foreground text-center py-4">
+                  No saved workouts. <Link to="/library" className="text-primary">Create one</Link>
+                </p>
+              )}
+              <Button onClick={handleStart} disabled={!selectedWorkoutId} className="w-full" variant="outline">
+                <Play className="size-4" /> Start saved workout
+              </Button>
+            </CardContent>
+          </Card>
+        )}
       </div>
     );
   }
@@ -444,8 +461,9 @@ export function ExecutePage() {
           <DialogHeader>
             <DialogTitle>End Session?</DialogTitle>
             <DialogDescription>
-              You've completed {setsCompleted} of {totalSetsPlanned} sets.
-              This cannot be undone.
+              {setsCompleted === 0
+                ? "No sets logged yet, so this session won't be saved."
+                : `You've completed ${setsCompleted} of ${totalSetsPlanned} sets. This cannot be undone.`}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
