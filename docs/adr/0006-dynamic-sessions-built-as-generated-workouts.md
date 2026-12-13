@@ -34,6 +34,10 @@ Gemini doesn't build the plan. It writes the one-line reason, and on request ("s
 - **Gemini filling rotating slots**: more novelty, but not offline, not repeatable, and against "deterministic first".
 - **A fixed split** (A/B/C or push/pull/legs): at 1.7 Sessions a week each muscle would wait about two weeks.
 
+- **Soreness input** (Fitbod's recovery override, RP's soreness ratings): not needed for now. Swap and "don't suggest" cover a sore day.
+- **A variety setting, or keeping rotating picks for several Sessions** (Fitbod, Hevy): rotating Exercises change almost every Session by design, while Anchors carry progression. Revisit if rotating targets never progress.
+- Checked on real data before deciding: 24 of 32 Sessions since August 2026 started with at least one muscle group recovering or fatigued, so freshness does steer the picks.
+
 ## Consequences
 
 - **A Generated Workout is not a template, and it's frozen.** Today "live Workout" means `!archivedAt`, checked directly in 7 places (useWorkouts, recommendation, ExecutePage, updateExercise, deleteExercise, the v5 migration, import). Replace them with two named predicates:
