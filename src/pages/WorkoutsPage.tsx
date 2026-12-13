@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { MuscleGroupCoverage } from "@/components/workouts/MuscleGroupCoverage";
 import * as gemini from "@/lib/gemini";
 import * as db from "@/lib/db";
+import { calendarDaysAgo } from "@/lib/utils";
 import { ratedMuscleGroups } from "@/lib/muscleGroups";
 import type { Session } from "@/types";
 import { Plus, Trash2, Sparkles, Loader2 } from "lucide-react";
@@ -150,7 +151,7 @@ export function WorkoutsPage() {
       .filter((s) => s.workoutId === workoutId && s.completedAt)
       .sort((a, b) => new Date(b.completedAt!).getTime() - new Date(a.completedAt!).getTime());
     if (workoutSessions.length === 0) return null;
-    const days = Math.round((Date.now() - new Date(workoutSessions[0].completedAt!).getTime()) / 86400000);
+    const days = calendarDaysAgo(workoutSessions[0].completedAt!);
     if (days === 0) return "today";
     return `${days}d ago`;
   };

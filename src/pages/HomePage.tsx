@@ -8,7 +8,7 @@ import { useRecommendation } from "@/hooks/useRecommendation";
 import { useRecovery, type MuscleRecovery } from "@/hooks/useRecovery";
 import { useActivities } from "@/hooks/useActivities";
 import { getMuscleGroupLabel, createDefaultMuscleRatings } from "@/lib/muscleGroups";
-import { toLocalDateKey, localDateKeyToISO } from "@/lib/utils";
+import { toLocalDateKey, localDateKeyToISO, calendarDaysAgo } from "@/lib/utils";
 import { exportAllData, getLastBackupAt } from "@/lib/dataTransfer";
 import * as gemini from "@/lib/gemini";
 import { Play, Settings, Plus, Clock, CheckCircle2, Loader2, X, Download } from "lucide-react";
@@ -96,7 +96,7 @@ export function HomePage() {
   const [activityDate, setActivityDate] = useState(() => toLocalDateKey(new Date()));
   const [savingActivity, setSavingActivity] = useState(false);
   const [lastBackup, setLastBackup] = useState(getLastBackupAt);
-  const backupDaysAgo = lastBackup ? Math.floor((Date.now() - lastBackup.getTime()) / 86400000) : null;
+  const backupDaysAgo = lastBackup ? calendarDaysAgo(lastBackup) : null;
   // Only nag once there is training data worth losing.
   const showBackupReminder = !!lastSession && (backupDaysAgo === null || backupDaysAgo >= BACKUP_REMINDER_DAYS);
 

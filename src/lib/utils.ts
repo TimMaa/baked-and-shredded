@@ -13,6 +13,13 @@ export function toLocalDateKey(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+/** Whole local calendar days between `date` and `now` (yesterday 23:00 → 1 at 08:00 today). For labels; use hours for durations. */
+export function calendarDaysAgo(date: Date | string, now: Date | number = Date.now()): number {
+  const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  // round, not floor: a calendar day is 23 or 25 hours across DST changes
+  return Math.round((midnight(new Date(now)) - midnight(new Date(date))) / 86400000);
+}
+
 /** Converts a "YYYY-MM-DD" local date key to an ISO timestamp at local noon, avoiding UTC-boundary day shifts. */
 export function localDateKeyToISO(dateKey: string): string {
   const [y, m, d] = dateKey.split("-").map(Number);

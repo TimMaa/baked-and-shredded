@@ -1,6 +1,7 @@
 import * as db from "@/lib/db";
 import { computeRecovery, type MuscleRecovery, type RecoveryStatus } from "@/lib/recovery";
 import { getMuscleGroupLabel } from "@/lib/muscleGroups";
+import { calendarDaysAgo } from "@/lib/utils";
 
 export interface WorkoutCandidate {
   id: number;
@@ -101,7 +102,7 @@ export async function loadRankedWorkouts(now = Date.now()): Promise<{ ranked: Ra
       id: w.id!,
       name: w.name,
       exercises: wes.map((we) => ({ focusAreas: exerciseById.get(we.exerciseId)?.focusAreas ?? {}, sets: we.sets })),
-      lastDoneDaysAgo: last ? Math.floor((now - new Date(last).getTime()) / 86400000) : null,
+      lastDoneDaysAgo: last ? calendarDaysAgo(last, now) : null,
     });
   }
   return { ranked: rankWorkouts(candidates, recovery), recovery };

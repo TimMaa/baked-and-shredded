@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { rankWorkouts, type WorkoutCandidate } from "./recommendation";
+import { calendarDaysAgo } from "./utils";
 import type { MuscleRecovery } from "./recovery";
 
 const recovery = (statuses: Record<string, MuscleRecovery["status"]>): MuscleRecovery[] =>
@@ -29,5 +30,11 @@ describe("rankWorkouts", () => {
     const ranked = rankWorkouts([legs, { ...upper, lastDoneDaysAgo: null }], recovery({}));
     expect(ranked[0].workoutName).toBe("Upper");
     expect(ranked[0].reason).toMatch(/Not done yet\.$/);
+  });
+
+  it("says 'yesterday' for a Session late last night, checked early this morning", () => {
+    const daysAgo = calendarDaysAgo(new Date(2026, 11, 12, 23, 0), new Date(2026, 11, 13, 8, 0));
+    const [only] = rankWorkouts([{ ...legs, lastDoneDaysAgo: daysAgo }], recovery({}));
+    expect(only.reason).toMatch(/Last done yesterday\.$/);
   });
 });

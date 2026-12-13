@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { SessionStopwatch, formatStopwatchTime } from "@/components/sessions/SessionStopwatch";
 import * as db from "@/lib/db";
-import { formatTargetWeight } from "@/lib/utils";
+import { formatTargetWeight, calendarDaysAgo } from "@/lib/utils";
 import type { Workout, WorkoutExercise, Exercise } from "@/types";
 import { Play, Square, Check, AlertTriangle, BarChart3, Shuffle, Sparkles, TrendingUp, Lightbulb } from "lucide-react";
 
@@ -73,7 +73,7 @@ export function ExecutePage() {
           .filter((s) => s.workoutId === w.id && s.completedAt)
           .sort((a, b) => new Date(b.completedAt!).getTime() - new Date(a.completedAt!).getTime())[0];
         const lastTrainedDaysAgo = lastSession
-          ? Math.round((now - new Date(lastSession.completedAt!).getTime()) / 86400000)
+          ? calendarDaysAgo(lastSession.completedAt!, now)
           : null;
         return {
           ...w,

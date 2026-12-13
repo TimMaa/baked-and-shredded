@@ -3,6 +3,7 @@ import * as db from "@/lib/db";
 import * as gemini from "@/lib/gemini";
 import { loadRankedWorkouts } from "@/lib/recommendation";
 import { getMuscleGroupLabel } from "@/lib/muscleGroups";
+import { calendarDaysAgo } from "@/lib/utils";
 
 export interface WorkoutRecommendation {
   workoutId: number;
@@ -43,10 +44,10 @@ export function useRecommendation() {
             .filter((s) => s.completedAt && now - new Date(s.completedAt).getTime() < 14 * DAY)
             .sort((a, b) => b.completedAt!.localeCompare(a.completedAt!))
             .slice(0, 8)
-            .map((s) => ({ workoutName: nameOf.get(s.workoutId) ?? "Unknown", daysAgo: Math.floor((now - new Date(s.completedAt!).getTime()) / DAY) })),
+            .map((s) => ({ workoutName: nameOf.get(s.workoutId) ?? "Unknown", daysAgo: calendarDaysAgo(s.completedAt!, now) })),
           recentActivities: activities
             .filter((a) => now - new Date(a.performedAt).getTime() < 7 * DAY)
-            .map((a) => ({ name: a.name, durationMinutes: a.durationMinutes, daysAgo: Math.floor((now - new Date(a.performedAt).getTime()) / DAY) })),
+            .map((a) => ({ name: a.name, durationMinutes: a.durationMinutes, daysAgo: calendarDaysAgo(a.performedAt, now) })),
         });
         sessionStorage.setItem(cacheKey, reason);
         if (!cancelled) setRecommendation((prev) => (prev ? { ...prev, reason, loading: false } : prev));
