@@ -38,7 +38,7 @@ export function WorkoutsPage() {
     setGeneratingAi(true);
     try {
       const [allExercises, allSessionSets, allPersonalRecords] = await Promise.all([
-        db.getAllExercises(),
+        db.getActiveExercises(),
         db.getAllSessionSets(),
         db.getAllPersonalRecords(),
       ]);

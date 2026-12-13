@@ -51,7 +51,7 @@ interface BakedDB {
 }
 
 const DB_NAME = "baked-and-shredded";
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 
 let dbPromise: Promise<IDBPDatabase<BakedDB>> | null = null;
 
@@ -121,6 +121,16 @@ export function getDb(): Promise<IDBPDatabase<BakedDB>> {
             }
           }
         }
+
+        if (oldVersion < 4) {
+          const store = transaction.objectStore("exercises");
+          for (const exercise of await store.getAll()) {
+            if (exercise.archivedAt === undefined) {
+              exercise.archivedAt = null;
+              await store.put(exercise);
+            }
+          }
+        }
       },
     });
   }
@@ -130,19 +140,26 @@ export function getDb(): Promise<IDBPDatabase<BakedDB>> {
 // --- Exercises ---
 
 export async function createExercise(
-  exercise: Omit<Exercise, "id" | "createdAt">
+  exercise: Omit<Exercise, "id" | "createdAt" | "archivedAt">
 ): Promise<number> {
   const db = await getDb();
   return db.add("exercises", {
     ...exercise,
     createdAt: new Date().toISOString(),
+    archivedAt: null,
   } as Exercise) as Promise<number>;
 }
 
+/** All Exercises, including archived ones, so history can resolve names. Use getActiveExercises() for pickers. */
 export async function getAllExercises(): Promise<Exercise[]> {
   const db = await getDb();
   const all = await db.getAll("exercises");
   return all.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Exercises that aren't archived. Older imported records without archivedAt count as active. */
+export async function getActiveExercises(): Promise<Exercise[]> {
+  return (await getAllExercises()).filter((e) => !e.archivedAt);
 }
 
 export async function getExercise(id: number): Promise<Exercise | undefined> {
@@ -155,9 +172,28 @@ export async function updateExercise(exercise: Exercise): Promise<void> {
   await db.put("exercises", exercise);
 }
 
+/**
+ * Removes the Exercise from all non-archived Workouts. If it has Session history it is
+ * archived (kept so history resolves), otherwise deleted.
+ */
 export async function deleteExercise(id: number): Promise<void> {
   const db = await getDb();
-  await db.delete("exercises", id);
+  const tx = db.transaction(["exercises", "workoutExercises", "workouts", "sessionSets"], "readwrite");
+  const hasHistory = (await tx.objectStore("sessionSets").index("byExercise").count(id)) > 0;
+
+  for (const we of await tx.objectStore("workoutExercises").index("byExercise").getAll(id)) {
+    const workout = await tx.objectStore("workouts").get(we.workoutId);
+    if (!workout?.archivedAt) await tx.objectStore("workoutExercises").delete(we.id!);
+  }
+
+  const exercise = await tx.objectStore("exercises").get(id);
+  if (exercise && hasHistory) {
+    exercise.archivedAt = new Date().toISOString();
+    await tx.objectStore("exercises").put(exercise);
+  } else if (exercise) {
+    await tx.objectStore("exercises").delete(id);
+  }
+  await tx.done;
 }
 
 // --- Workouts ---
@@ -191,6 +227,7 @@ export async function updateWorkout(workout: Workout): Promise<void> {
   await db.put("workouts", workout);
 }
 
+/** Archives a Workout with Session history (keeping its Workout Exercises so past Sessions resolve), otherwise deletes it. */
 export async function deleteWorkout(id: number): Promise<void> {
   const db = await getDb();
   const sessions = await db.getAllFromIndex("sessions", "byWorkout", id);
@@ -200,14 +237,13 @@ export async function deleteWorkout(id: number): Promise<void> {
       workout.archivedAt = new Date().toISOString();
       await db.put("workouts", workout);
     }
-  } else {
-    await db.delete("workouts", id);
+    return;
   }
-  const tx = db.transaction("workoutExercises", "readwrite");
-  const weIdx = tx.objectStore("workoutExercises").index("byWorkout");
-  for (const we of await weIdx.getAll(id)) {
+  const tx = db.transaction(["workouts", "workoutExercises"], "readwrite");
+  for (const we of await tx.objectStore("workoutExercises").index("byWorkout").getAll(id)) {
     await tx.objectStore("workoutExercises").delete(we.id!);
   }
+  await tx.objectStore("workouts").delete(id);
   await tx.done;
 }
 
@@ -323,6 +359,38 @@ export async function logSessionSet(
 export async function getSessionSets(sessionId: number): Promise<SessionSet[]> {
   const db = await getDb();
   return db.getAllFromIndex("sessionSets", "bySession", sessionId);
+}
+
+export interface ExercisePerformance {
+  sessionId: number;
+  sessionDate: string;
+  sets: SessionSet[];
+}
+
+/**
+ * The most recent completed Sessions in which this Exercise was performed, newest first,
+ * regardless of which Workout it was in.
+ */
+export async function getRecentPerformances(exerciseId: number, limit = 5): Promise<ExercisePerformance[]> {
+  const db = await getDb();
+  const sets = await db.getAllFromIndex("sessionSets", "byExercise", exerciseId);
+  const bySession = new Map<number, SessionSet[]>();
+  for (const set of sets) {
+    const list = bySession.get(set.sessionId) ?? [];
+    list.push(set);
+    bySession.set(set.sessionId, list);
+  }
+
+  const performances: ExercisePerformance[] = [];
+  for (const [sessionId, sessionSets] of bySession) {
+    const session = await db.get("sessions", sessionId);
+    if (!session?.completedAt) continue;
+    sessionSets.sort((a, b) => a.completedAt.localeCompare(b.completedAt));
+    performances.push({ sessionId, sessionDate: session.completedAt, sets: sessionSets });
+  }
+  return performances
+    .sort((a, b) => b.sessionDate.localeCompare(a.sessionDate))
+    .slice(0, limit);
 }
 
 // --- Active Session ---

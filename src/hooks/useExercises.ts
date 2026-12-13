@@ -8,7 +8,7 @@ export function useExercises() {
 
   const refresh = useCallback(async () => {
     setLoading(true);
-    const data = await db.getAllExercises();
+    const data = await db.getActiveExercises();
     setExercises(data);
     setLoading(false);
   }, []);
@@ -18,7 +18,7 @@ export function useExercises() {
   }, [refresh]);
 
   const create = useCallback(
-    async (exercise: Omit<Exercise, "id" | "createdAt">) => {
+    async (exercise: Omit<Exercise, "id" | "createdAt" | "archivedAt">) => {
       await db.createExercise(exercise);
       await refresh();
     },

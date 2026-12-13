@@ -77,3 +77,84 @@ describe("createSession", () => {
     expect(all).toHaveLength(2);
   });
 });
+
+const exerciseInput = (name: string) => ({
+  name, description: null, tip: null, focusAreas: {}, equipment: null, unilateral: false,
+});
+
+async function logCompletedSession(workoutId: number, workoutExerciseId: number, exerciseId: number, reps: number) {
+  const created = await db.createSession(workoutId, 1);
+  if (created.status !== "created") throw new Error("expected created");
+  await db.logSessionSet({
+    sessionId: created.sessionId, workoutExerciseId, exerciseId, setNumber: 1,
+    targetReps: reps, targetWeight: 10, targetUnit: "kg", actualReps: reps, actualWeight: 10, status: "expected",
+  });
+  await db.completeSession(created.sessionId, 1);
+  return created.sessionId;
+}
+
+describe("getRecentPerformances", () => {
+  it("returns an Exercise's history across Workouts, newest first, ignoring the Active Session", async () => {
+    const squat = await db.createExercise(exerciseInput("Goblet Squat"));
+    const workoutA = await db.createWorkout({ name: "A", description: null });
+    const workoutB = await db.createWorkout({ name: "B", description: null });
+    const weA = await db.addWorkoutExercise({ workoutId: workoutA, exerciseId: squat, sets: 1, targetReps: 10, targetWeight: 10, targetUnit: "kg", orderIndex: 0 });
+    const weB = await db.addWorkoutExercise({ workoutId: workoutB, exerciseId: squat, sets: 1, targetReps: 12, targetWeight: 10, targetUnit: "kg", orderIndex: 0 });
+
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-01T10:00:00Z"));
+    const first = await logCompletedSession(workoutA, weA, squat, 10);
+    vi.setSystemTime(new Date("2026-12-05T10:00:00Z"));
+    const second = await logCompletedSession(workoutB, weB, squat, 12);
+    vi.useRealTimers();
+    const active = await db.createSession(workoutA, 1);
+    if (active.status !== "created") throw new Error("expected created");
+    await db.logSessionSet({
+      sessionId: active.sessionId, workoutExerciseId: weA, exerciseId: squat, setNumber: 1,
+      targetReps: 10, targetWeight: 10, targetUnit: "kg", actualReps: 8, actualWeight: 10, status: "deviation",
+    });
+
+    const performances = await db.getRecentPerformances(squat);
+
+    expect(performances.map((p) => p.sessionId)).toEqual([second, first]);
+    expect(performances[0].sets[0].actualReps).toBe(12);
+  });
+});
+
+describe("deleteExercise", () => {
+  it("archives an Exercise with history, keeps it in archived Workouts and removes it from active ones", async () => {
+    const squat = await db.createExercise(exerciseInput("Goblet Squat"));
+    const oldWorkout = await db.createWorkout({ name: "Old", description: null });
+    const current = await db.createWorkout({ name: "Current", description: null });
+    const weOld = await db.addWorkoutExercise({ workoutId: oldWorkout, exerciseId: squat, sets: 1, targetReps: 10, targetWeight: 10, targetUnit: "kg", orderIndex: 0 });
+    await db.addWorkoutExercise({ workoutId: current, exerciseId: squat, sets: 1, targetReps: 10, targetWeight: 10, targetUnit: "kg", orderIndex: 0 });
+    await logCompletedSession(oldWorkout, weOld, squat, 10);
+    await db.deleteWorkout(oldWorkout); // archived: has a Session
+
+    await db.deleteExercise(squat);
+
+    expect((await db.getExercise(squat))?.archivedAt).toBeTruthy();
+    expect(await db.getActiveExercises()).toEqual([]);
+    expect(await db.getWorkoutExercises(current)).toEqual([]);
+    expect((await db.getWorkoutExercises(oldWorkout)).map((we) => we.id)).toEqual([weOld]);
+  });
+
+  it("deletes an Exercise without history", async () => {
+    const id = await db.createExercise(exerciseInput("Unused"));
+    await db.deleteExercise(id);
+    expect(await db.getExercise(id)).toBeUndefined();
+  });
+});
+
+describe("deleteWorkout", () => {
+  it("hard-deletes a Workout without Sessions, including its Workout Exercises", async () => {
+    const ex = await db.createExercise(exerciseInput("Row"));
+    const w = await db.createWorkout({ name: "Unused", description: null });
+    await db.addWorkoutExercise({ workoutId: w, exerciseId: ex, sets: 1, targetReps: 10, targetWeight: 10, targetUnit: "kg", orderIndex: 0 });
+
+    await db.deleteWorkout(w);
+
+    expect(await db.getWorkout(w)).toBeUndefined();
+    expect(await db.getWorkoutExercises(w)).toEqual([]);
+  });
+});

@@ -62,5 +62,7 @@ describe("importData", () => {
 
     expect(result.success).toBe(true);
     expect((await db.getAllExercises()).map((e) => e.name)).toEqual(["Goblet Squat"]);
+    // Older backups have no archivedAt: those Exercises must count as active.
+    expect((await db.getActiveExercises()).map((e) => e.name)).toEqual(["Goblet Squat"]);
   });
 });

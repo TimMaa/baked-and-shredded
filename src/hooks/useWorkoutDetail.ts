@@ -27,7 +27,8 @@ export function useWorkoutDetail(id: number | undefined) {
       db.getAllExercises(),
     ]);
     setWorkout(w || null);
-    setAllExercises(allEx);
+    // Archived Exercises still resolve names in this Workout but aren't offered in pickers.
+    setAllExercises(allEx.filter((e) => !e.archivedAt));
 
     const enriched: WorkoutExerciseEnriched[] = wExercises.map((we) => {
       const ex = allEx.find((e) => e.id === we.exerciseId);

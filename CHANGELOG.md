@@ -4,6 +4,15 @@ What changed in each release of Baked & Shredded, written for the person using i
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-13
+
+### Changed
+- "Last time" and the progression hint during a session now use everything you've logged for an exercise, in any workout. A new workout with familiar exercises no longer starts from scratch.
+- Deleting an exercise you've trained keeps its logged history: the exercise is hidden from the library and pickers instead of being removed. It's also removed from your current workouts, instead of showing up there as "Unknown".
+
+### Fixed
+- Deleting a workout you've trained no longer removes its exercise list from the history behind it.
+
 ## [1.1.1] - 2026-12-13
 
 ### Fixed
@@ -25,7 +34,8 @@ What changed in each release of Baked & Shredded, written for the person using i
 
 First versioned release.
 
-[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/TimMaa/baked-and-shredded/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/TimMaa/baked-and-shredded/releases/tag/v1.0.0

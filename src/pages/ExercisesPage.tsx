@@ -401,7 +401,7 @@ export function ExercisesPage() {
                     variant="destructive"
                     size="icon"
                     className="min-w-11 min-h-11"
-                    onClick={() => { if (confirm("Delete this exercise?")) remove(ex.id!); }}
+                    onClick={() => { if (confirm("Delete this exercise? It is also removed from your workouts. Its logged history is kept.")) remove(ex.id!); }}
                   >
                     <Trash2 className="size-4" />
                   </Button>

@@ -10,6 +10,8 @@ export interface Exercise {
   /** True if each side is worked separately (e.g. single-arm row, dead bug) — a Set means one rep per side. */
   unilateral: boolean;
   createdAt: string;
+  /** Set instead of deleting when the Exercise has Session history; hidden from pickers, kept for history. */
+  archivedAt: string | null;
 }
 
 export interface Workout {

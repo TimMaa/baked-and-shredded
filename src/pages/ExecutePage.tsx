@@ -55,7 +55,7 @@ export function ExecutePage() {
     : null;
 
   const { previous, suggestion } = usePreviousPerformance(
-    activeSet?.workoutExerciseId ?? null,
+    activeSet?.exerciseId ?? null,
     activeSet?.targetReps ?? 0,
     activeSet?.targetWeight ?? null,
     activeSet?.targetUnit ?? "kg"

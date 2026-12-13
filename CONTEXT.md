@@ -17,7 +17,11 @@ _Avoid_: Session, training day (a Workout is the template; a Session is one inst
 The join between a Workout and an Exercise: target sets, target reps, target weight/time, and its position (order index) within the workout.
 
 **Archived Workout**:
-A Workout that has at least one Session in its history, so deleting it soft-deletes instead (sets `archivedAt`, keeps the row) to preserve past Sessions' referential integrity and analytics. A Workout with no Session history is hard-deleted on removal.
+A Workout that has at least one Session in its history, so deleting it soft-deletes instead (sets `archivedAt`, keeps the row and its Workout Exercises) to preserve past Sessions' referential integrity and analytics. A Workout with no Session history is hard-deleted on removal, together with its Workout Exercises.
+
+**Archived Exercise**:
+An Exercise that has at least one Set in its history, so deleting it soft-deletes instead (sets `archivedAt`). It's hidden from the library, Exercise pickers and Workout Generation, but history still resolves its name. Deleting an Exercise always removes it from non-archived Workouts. An Exercise with no history is hard-deleted.
+_Avoid_: deleted exercise (one with history is never truly deleted)
 
 **Unilateral Exercise**:
 An Exercise worked one side at a time (e.g. single-arm row, single-leg deadlift, dead bug), marked by a persisted boolean property on the Exercise. Set via manual toggle, single-exercise AI Classification, or Workout Generation — all three share the same judgment about whether an exercise is unilateral.
@@ -52,6 +56,9 @@ Of a Session's planned sets, the percentage actually logged (`setsCompleted / to
 **Adherence Rate**:
 Of a Session's logged sets, the percentage that were Expected rather than Deviations (`expectedSets / setsCompleted`). Measures how closely you stuck to the plan for what you did do.
 _Avoid_: using interchangeably with Completion Rate — a session can be 100% complete with low adherence if most sets deviated from target
+
+**Exercise history**:
+All Sets logged for an Exercise across every Workout and Session, newest first. "Last time" and progression suggestions read Exercise history, not the history of one Workout Exercise, so a new Workout containing a familiar Exercise starts with its full history.
 
 **Personal Record (PR)**:
 The best recorded value (weight, reps, or time) for a given Exercise, tied to the Session in which it was achieved.

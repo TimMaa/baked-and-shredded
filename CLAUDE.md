@@ -29,6 +29,7 @@ Each issue ships with its own docs, never batched:
 - `CONTEXT.md` has every new or changed domain term.
 - An ADR in `docs/adr/` for every decision that is hard to reverse, surprising without context, and a real trade-off.
 - This file's Architecture section still matches the code.
+- Existing data and older backups keep working: a stored-data change needs a DB version migration (`db.ts` `upgrade`) and tolerant reads for imported older records, plus a test.
 - Export/import (`src/lib/dataTransfer.ts`) covers any new stored data.
 - User-visible changes are in `CHANGELOG.md`, and the release follows the rules in `README.md` (Releasing).
 
@@ -63,7 +64,7 @@ src/
     usePWA.ts           Install prompt, SW update detection, online/offline
 
   lib/
-    db.ts               IndexedDB singleton via `idb`. All CRUD + getActiveSession()
+    db.ts               IndexedDB singleton via `idb`. All CRUD, getActiveSession(), getRecentPerformances() (Exercise history), soft-delete (archive) for Workouts/Exercises with history
     muscleGroups.ts     13 muscle groups, 25-point budget, rating utilities
     dataTransfer.ts     Export/import all data as JSON
     utils.ts            cn() (clsx + tailwind-merge)

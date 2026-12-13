@@ -75,8 +75,9 @@ function computeProgression(
   };
 }
 
+/** "Last time" and a progression hint for an Exercise, from its history across all Workouts. */
 export function usePreviousPerformance(
-  workoutExerciseId: number | null,
+  exerciseId: number | null,
   targetReps: number,
   targetWeight: number | null,
   targetUnit: "kg" | "s"
@@ -86,7 +87,7 @@ export function usePreviousPerformance(
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (!workoutExerciseId) {
+    if (!exerciseId) {
       setPrevious(null);
       setSuggestion(null);
       return;
@@ -95,44 +96,19 @@ export function usePreviousPerformance(
     let cancelled = false;
     (async () => {
       setLoading(true);
-
-      const allSessions = await db.getAllSessions();
-      const allSets = await db.getAllSessionSets();
-
-      const completedSessions = allSessions
-        .filter((s) => s.completedAt)
-        .sort((a, b) => new Date(b.completedAt!).getTime() - new Date(a.completedAt!).getTime());
-
-      const recentPerformances: PreviousPerformance[] = [];
-      for (const session of completedSessions) {
-        const sessionSets = allSets
-          .filter((ss) => ss.sessionId === session.id && ss.workoutExerciseId === workoutExerciseId)
-          .sort((a, b) => a.setNumber - b.setNumber);
-
-        if (sessionSets.length > 0) {
-          recentPerformances.push({
-            sets: sessionSets.map((s) => ({
-              setNumber: s.setNumber,
-              actualReps: s.actualReps,
-              actualWeight: s.actualWeight,
-            })),
-            sessionDate: session.completedAt!,
-          });
-        }
-        if (recentPerformances.length >= 5) break;
-      }
-
+      const recentPerformances: PreviousPerformance[] = (await db.getRecentPerformances(exerciseId)).map((p) => ({
+        sessionDate: p.sessionDate,
+        sets: p.sets.map((s) => ({ setNumber: s.setNumber, actualReps: s.actualReps, actualWeight: s.actualWeight })),
+      }));
       if (cancelled) return;
 
       setPrevious(recentPerformances[0] ?? null);
-      setSuggestion(
-        computeProgression(recentPerformances, targetReps, targetWeight, targetUnit)
-      );
+      setSuggestion(computeProgression(recentPerformances, targetReps, targetWeight, targetUnit));
       setLoading(false);
     })();
 
     return () => { cancelled = true; };
-  }, [workoutExerciseId, targetReps, targetWeight, targetUnit]);
+  }, [exerciseId, targetReps, targetWeight, targetUnit]);
 
   return { previous, suggestion, loading };
 }
