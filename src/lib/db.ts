@@ -53,7 +53,22 @@ let dbPromise: Promise<IDBPDatabase<BakedDB>> | null = null;
 
 export function getDb(): Promise<IDBPDatabase<BakedDB>> {
   if (!dbPromise) {
+    let opened = false;
     dbPromise = openDB<BakedDB>(DB_NAME, DB_VERSION, {
+      // A newer version waits for this (older) page's connection: reload, which closes it and loads the new code.
+      // Without this, a second open copy of the app keeps the new one hanging with no error (v1.8.0, blank screen).
+      blocking() {
+        location.reload();
+      },
+      // This page waits for an older copy that can't step aside (it predates `blocking`): say so instead of hanging.
+      blocked() {
+        setTimeout(() => {
+          if (!opened) window.showCrash?.("The app is still open somewhere else with an older version (another tab or window). Close it, or force close the app, then open it again.");
+        }, 3000);
+      },
+      terminated() {
+        dbPromise = null; // the browser closed the connection: reopen on next use
+      },
       async upgrade(db, oldVersion, _newVersion, transaction) {
         if (oldVersion < 1) {
           const exercises = db.createObjectStore("exercises", {
@@ -156,6 +171,9 @@ export function getDb(): Promise<IDBPDatabase<BakedDB>> {
           }
         }
       },
+    }).then((db) => {
+      opened = true;
+      return db;
     });
   }
   return dbPromise;

@@ -72,7 +72,7 @@ src/
     usePWA.ts           Install prompt, update detection and checks, Access sign-in prompt, online/offline (ADR 0005)
 
   lib/
-    db.ts               IndexedDB singleton via `idb`, versioned migrations in `upgrade`. All CRUD, getActiveSession(), createSession() (refuses a second Active Session), getRecentPerformances() (Exercise history), soft-delete (archive) for Workouts/Exercises with history
+    db.ts               IndexedDB singleton via `idb`, versioned migrations in `upgrade`; an older open copy reloads when a newer version needs the DB (`blocking`), a blocked one says so (`blocked`). All CRUD, getActiveSession(), createSession() (refuses a second Active Session), getRecentPerformances() (Exercise history), soft-delete (archive) for Workouts/Exercises with history
     muscleGroups.ts     13 muscle groups, 25-point budget, rating utilities
     recovery.ts         computeRecovery(): per-muscle fatigue from Sets + Activities (decay model, thresholds)
     planner.ts          Session Planner (ADR 0006): buildPlan(), alternatives(), repairPlan(), plateau(), time per Set, draft in localStorage
