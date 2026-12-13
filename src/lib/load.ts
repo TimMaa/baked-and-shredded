@@ -3,6 +3,7 @@ import type { Exercise, LoadType, SessionSet, TargetUnit, WorkoutExercise } from
 /** Band resistance levels 1-5. For unit "band", a target/actual "weight" holds the level. */
 export const BAND_LEVELS = ["Extra light", "Light", "Medium", "Heavy", "Extra heavy"] as const;
 export const DEFAULT_BAND_LEVEL = 3;
+const DEFAULT_SECONDS = 30;
 
 export const LOAD_TYPE_LABELS: Record<LoadType, string> = {
   weighted: "Weighted",
@@ -10,6 +11,9 @@ export const LOAD_TYPE_LABELS: Record<LoadType, string> = {
   band: "Band",
   timed: "Timed",
 };
+
+export const LOAD_TYPES = Object.keys(LOAD_TYPE_LABELS) as LoadType[];
+export const TARGET_UNITS: TargetUnit[] = ["kg", "s", "band"];
 
 export function unitForLoadType(loadType: LoadType): TargetUnit {
   return loadType === "timed" ? "s" : loadType === "band" ? "band" : "kg";
@@ -45,7 +49,7 @@ const BODY_MASS_MIN_KG = 55;
 const BODY_MASS_MAX_KG = 90;
 const BODY_MASS_SHARE = 0.8;
 const RECENT_LOADS = 10;
-const WEIGHTED_EQUIPMENT = /dumbbell|kettlebell|barbell|weight|plate|cable|machine/i;
+const WEIGHTED_EQUIPMENT = /dumbbell|kettlebell|barbell|\bweights?\b|plate|cable|machine/i;
 const WEIGHTED_NAME = /dumbbell|kettlebell|barbell|weighted/i;
 
 interface LoadData {
@@ -84,6 +88,15 @@ export function inferLoadType(exercise: Exercise, wes: WorkoutExercise[], sets: 
   return bodyMass / loads.length >= BODY_MASS_SHARE ? "bodyweight" : "weighted";
 }
 
+/** A plan (Workout Exercise) moved to the unit of a load type, or null if it's already in that unit. Logged Sets never move. */
+export function planForLoadType(we: WorkoutExercise, loadType: LoadType): WorkoutExercise | null {
+  const unit = unitForLoadType(loadType);
+  if (we.targetUnit === unit) return null;
+  if (unit === "band") return { ...we, targetUnit: unit, targetWeight: DEFAULT_BAND_LEVEL };
+  if (unit === "s") return { ...we, targetUnit: unit, targetReps: 1, targetWeight: DEFAULT_SECONDS };
+  return { ...we, targetUnit: unit, targetWeight: null };
+}
+
 /**
  * Sets a load type on every Exercise that lacks one and adjusts *plans* (non-archived Workout Exercises) to match.
  * Returns only changed records. Logged Sets are never changed: a Set's unit is fixed when it's logged (ADR 0004).
@@ -104,7 +117,7 @@ export function normalizeLoadData(data: LoadData & { archivedWorkoutIds: Set<num
 
     const plans = wes.filter((w) => !archivedWorkoutIds.has(w.workoutId) && w.targetUnit === "kg");
     if (loadType === "band") {
-      for (const w of plans) changed.workoutExercises.push({ ...w, targetUnit: "band", targetWeight: DEFAULT_BAND_LEVEL });
+      for (const w of plans) changed.workoutExercises.push(planForLoadType(w, loadType)!);
     } else if (loadType === "weighted") {
       const latest = sets
         .filter((s) => s.targetUnit === "kg" && s.actualWeight != null && s.actualWeight > 0)

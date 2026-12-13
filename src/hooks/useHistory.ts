@@ -108,6 +108,8 @@ export function useHistory(range: DateRange = "all") {
         const ex = allExercises.find((e) => e.id === exerciseId);
         const expectedSets = sets.filter((s) => s.status === "expected").length;
         const deviationSets = sets.filter((s) => s.status === "deviation").length;
+        // ponytail: old bodyweight Sets compare body mass with itself (72 vs 72 → 0), so they add no deviation.
+        // Filter by load type if bodyweight Sets ever log a target that differs from the actual.
         const weightDeviations = sets
           .filter((s) => s.targetUnit === "kg" && s.actualWeight != null && s.targetWeight != null)
           .map((s) => Math.abs(s.actualWeight! - s.targetWeight!));

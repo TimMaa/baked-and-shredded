@@ -125,7 +125,7 @@ OxLint (not ESLint). Config in `.oxlintrc.json`. No formatter, no pre-commit hoo
 
 ## Testing
 
-Vitest, for IndexedDB logic: `src/lib/db.test.ts` and `src/lib/dataTransfer.test.ts`. Config in `vitest.config.ts`. This isn't a blanket "write tests" mandate, just infrastructure for testing IndexedDB logic against `fake-indexeddb` when a seam calls for it.
+Vitest: IndexedDB logic (`db.test.ts`, `db.migration.test.ts`, `dataTransfer.test.ts`) and pure logic (`load`, `recovery`, `recommendation`, `utils`, progression in `hooks/usePreviousPerformance.test.ts`). Config in `vitest.config.ts`. This isn't a blanket "write tests" mandate, just infrastructure for testing IndexedDB logic against `fake-indexeddb` when a seam calls for it.
 
 ## PWA
 
@@ -141,7 +141,7 @@ VITE_GEMINI_API_KEY=your_gemini_api_key_here
 
 Vite inlines `VITE_*` values into the bundle. The Gemini key is acceptable there only because the whole site is behind Cloudflare Access (ADR 0002). Don't add other secrets.
 
-API client: `src/lib/gemini.ts` — Google Gemini AI (`gemini-3.1-flash-lite`) for workout analytics, recommendations, exercise classification. Uses `@google/genai` SDK.
+API client: `src/lib/gemini.ts` — Google Gemini AI (`gemini-3.1-flash-lite`, `@google/genai` SDK) for exercise and activity classification, workout generation and the recommendation sentence. Every call goes through `askJson(prompt, schema)`: JSON-schema output, a 90 s deadline, and errors rethrown with a message the UI shows as is. The schema is a request, not a guarantee, so results are still validated (`normalizeMuscleRatings`, load type, band level). Pages show AI failures inline (`role="alert"`); only the recommendation falls back quietly to its calculated reason.
 
 ## Deployment
 

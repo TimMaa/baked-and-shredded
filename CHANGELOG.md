@@ -4,6 +4,18 @@ What changed in each release of Baked & Shredded, written for the person using i
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-13
+
+### Changed
+- When AI fails, you now see why (offline, limit reached, took too long) instead of nothing happening. The exercise or activity is still saved without the AI details.
+- AI answers follow a fixed format, so fewer of them come back garbled or incomplete.
+- Batch add keeps every name you typed, even one the AI skips.
+
+### Fixed
+- Doing your reps with a lighter band or weight than planned no longer counts as hitting the target, so it won't suggest going heavier.
+- Changing an exercise's load type also updates it in your current workouts, for example kg to band level.
+- Generated workouts now know your best logged weight for each exercise. Before, it was always missing.
+
 ## [1.4.0] - 2026-12-13
 
 Back up before updating: this version converts your data once (see Settings → Back up).
@@ -58,7 +70,8 @@ Back up before updating: this version converts your data once (see Settings → 
 
 First versioned release.
 
-[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.1.1...v1.2.0

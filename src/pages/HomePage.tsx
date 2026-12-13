@@ -91,6 +91,7 @@ export function HomePage() {
   const { create: createActivity, refresh: refreshActivities } = useActivities();
 
   const [showLogActivity, setShowLogActivity] = useState(false);
+  const [activityAiError, setActivityAiError] = useState("");
   const [activityName, setActivityName] = useState("");
   const [activityDuration, setActivityDuration] = useState("");
   const [activityDate, setActivityDate] = useState(() => toLocalDateKey(new Date()));
@@ -109,11 +110,12 @@ export function HomePage() {
     setSavingActivity(true);
 
     let muscleGroups = createDefaultMuscleRatings();
+    setActivityAiError("");
     if (gemini.isConfigured()) {
       try {
         muscleGroups = await gemini.classifyActivity(activityName.trim());
-      } catch {
-        // fall back to default ratings
+      } catch (e) {
+        setActivityAiError(`${(e as Error).message} Logged without muscle groups, so it doesn't count toward recovery.`);
       }
     }
 
@@ -236,6 +238,7 @@ export function HomePage() {
             {showLogActivity ? <X className="size-3.5" /> : <Plus className="size-3.5" />}
           </Button>
         </div>
+        {activityAiError && <p role="alert" className="text-xs text-destructive">{activityAiError}</p>}
         {showLogActivity && (
           <Card size="sm">
             <CardContent className="space-y-2 pt-3">

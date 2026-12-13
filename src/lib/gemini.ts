@@ -1,7 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
-import { ALL_MUSCLE_GROUPS } from "@/lib/muscleGroups";
+import { ALL_MUSCLE_GROUPS, normalizeMuscleRatings } from "@/lib/muscleGroups";
 import type { LoadType, MuscleRatings, TargetUnit } from "@/types";
-import { loadTypeFromName } from "@/lib/load";
+import { LOAD_TYPES, loadTypeFromName } from "@/lib/load";
 
 const API_KEY = import.meta.env.VITE_GEMINI_API_KEY as string;
 
@@ -13,7 +13,58 @@ export function isConfigured(): boolean {
   return !!API_KEY;
 }
 
-const LOAD_TYPES: LoadType[] = ["weighted", "bodyweight", "band", "timed"];
+const MODEL = "gemini-3.1-flash-lite";
+const DEADLINE_MS = 90_000;
+
+/** A failed AI call, with a message that can be shown to the user as is. */
+function plainError(e: unknown): string {
+  const status = (e as { status?: number })?.status;
+  const text = `${(e as Error)?.name} ${(e as Error)?.message}`;
+  if (typeof navigator !== "undefined" && !navigator.onLine) return "You're offline, so AI isn't available right now.";
+  if (status === 429) return "Gemini's limit is reached for now. Try again in a minute.";
+  if (status === 401 || status === 403 || /api key/i.test(text)) return "Gemini rejected the API key.";
+  if (/timeout|timed out|abort/i.test(text)) return "Gemini took too long to answer. Try again.";
+  return "Gemini couldn't answer right now. Try again.";
+}
+
+/** One Gemini call returning JSON that matches `schema`. Throws an Error with a user-facing message. */
+async function askJson(prompt: string, schema: object): Promise<any> {
+  let text: string;
+  try {
+    const interaction = await getClient().interactions.create(
+      {
+        model: MODEL,
+        input: [{ type: "text", text: prompt }],
+        response_format: { type: "text", mime_type: "application/json", schema },
+      },
+      { timeout: DEADLINE_MS },
+    );
+    text = interaction.output_text ?? "";
+  } catch (e) {
+    console.error("Gemini call failed", e);
+    throw new Error(plainError(e));
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error("Gemini sent an answer the app couldn't read. Try again.");
+  }
+}
+
+const FOCUS_AREAS_SCHEMA = {
+  type: "object",
+  properties: Object.fromEntries(ALL_MUSCLE_GROUPS.map((g) => [g, { type: "integer", minimum: 0, maximum: 5 }])),
+  required: [...ALL_MUSCLE_GROUPS],
+};
+
+const EXERCISE_FIELDS = {
+  description: { type: "string" },
+  tip: { type: "string" },
+  focusAreas: FOCUS_AREAS_SCHEMA,
+  unilateral: { type: "boolean" },
+  loadType: { type: "string", enum: LOAD_TYPES },
+};
+const EXERCISE_REQUIRED = ["description", "tip", "focusAreas", "unilateral", "loadType"];
 const LOAD_TYPE_INSTRUCTION =
   'Set "loadType" to "weighted" (external load like dumbbells, kettlebells, barbells), "bodyweight" (no added load, progressed by reps), "band" (resistance band) or "timed" (held or done for a duration, e.g. plank, rope skipping).';
 
@@ -36,54 +87,27 @@ export interface ExerciseClassification {
 }
 
 export async function classifyExercise(name: string): Promise<ExerciseClassification> {
-  const client = getClient();
   const muscleList = ALL_MUSCLE_GROUPS.join(", ");
-
-  const interaction = await client.interactions.create({
-    model: "gemini-3.1-flash-lite",
-    input: [
-      {
-        type: "text",
-        text: `You are a strength and conditioning expert. For the exercise "${name}", return ONLY a JSON object (no markdown, no code fences, no explanation):
-
-{
-  "description": "One sentence describing the exercise and its primary benefit",
-  "tip": "One practical execution tip for correct form",
-  "focusAreas": { "Chest": 0, "Back": 0, ... },
-  "unilateral": false,
-  "loadType": "weighted"
-}
-
-focusAreas must include ALL of these muscle groups: ${muscleList}
-Rate each muscle group 0-5 (0=not involved, 5=primary mover).
-The total of all ratings should not exceed 25.
-Be accurate about which muscles are primary movers vs stabilizers.
+  const parsed = await askJson(
+    `You are a strength and conditioning expert. Describe the exercise "${name}":
+- description: one sentence describing the exercise and its primary benefit
+- tip: one practical execution tip for correct form
+- focusAreas: rate each of these muscle groups 0-5 (0=not involved, 5=primary mover): ${muscleList}. The total should not exceed 25. Be accurate about primary movers vs stabilizers.
 ${UNILATERAL_INSTRUCTION}
 ${LOAD_TYPE_INSTRUCTION}`,
-      },
-    ],
-  });
-
-  const text = (interaction.output_text ?? "").trim();
-  return parseClassification(text, name);
+    { type: "object", properties: EXERCISE_FIELDS, required: EXERCISE_REQUIRED },
+  );
+  return parseExercise(parsed, name);
 }
 
-function parseClassification(text: string, name: string): ExerciseClassification {
-  const jsonStr = text.replace(/^```(?:json)?\s*/, "").replace(/\s*```$/, "");
-  const parsed = JSON.parse(jsonStr);
-
-  const focusAreas: MuscleRatings = {};
-  for (const group of ALL_MUSCLE_GROUPS) {
-    const val = Number(parsed.focusAreas?.[group]);
-    focusAreas[group] = Number.isInteger(val) && val >= 0 && val <= 5 ? val : 0;
-  }
-
+/** Runtime check of one AI-described Exercise; the schema is a request, not a guarantee. */
+function parseExercise(parsed: any, name: string): ExerciseClassification {
   return {
-    description: parsed.description || "",
-    tip: parsed.tip || "",
-    focusAreas,
-    unilateral: parsed.unilateral === true,
-    loadType: parseLoadType(parsed.loadType, name),
+    description: String(parsed?.description ?? ""),
+    tip: String(parsed?.tip ?? ""),
+    focusAreas: normalizeMuscleRatings(parsed?.focusAreas),
+    unilateral: parsed?.unilateral === true,
+    loadType: parseLoadType(parsed?.loadType, name),
   };
 }
 
@@ -103,53 +127,31 @@ export interface BulkAnalysisResult {
 export async function reanalyzeExercises(
   exercises: { id: number; name: string }[]
 ): Promise<BulkAnalysisResult> {
-  const client = getClient();
   const muscleList = ALL_MUSCLE_GROUPS.join(", ");
-
-  const interaction = await client.interactions.create({
-    model: "gemini-3.1-flash-lite",
-    input: [
-      {
-        type: "text",
-        text: `You are a strength and conditioning expert. Analyze these exercises and return improved descriptions, tips, and muscle group ratings.
+  const parsed = await askJson(
+    `You are a strength and conditioning expert. For each of these exercises, give a one-sentence description, one practical form tip, and muscle group ratings.
 
 Exercises:
 ${exercises.map((e) => `- "${e.name}"`).join("\n")}
 
-Return ONLY a JSON object (no markdown, no code fences, no explanation):
-{"exercises":[{"name":"<exact name>","description":"One sentence describing the exercise","tip":"One practical form tip","focusAreas":{"Chest":0,"Back":0,...},"unilateral":false,"loadType":"weighted"}]}
-
-focusAreas must include ALL of these muscle groups: ${muscleList}
-Rate each 0-5 (0=not involved, 5=primary mover). Total per exercise should not exceed 25.
+focusAreas: rate each of these 0-5 (0=not involved, 5=primary mover): ${muscleList}. Total per exercise should not exceed 25.
 ${UNILATERAL_INSTRUCTION}
 ${LOAD_TYPE_INSTRUCTION}
 Use the EXACT exercise names as given above.`,
+    {
+      type: "object",
+      properties: {
+        exercises: {
+          type: "array",
+          items: { type: "object", properties: { name: { type: "string" }, ...EXERCISE_FIELDS }, required: ["name", ...EXERCISE_REQUIRED] },
+        },
       },
-    ],
-  });
-
-  const text = (interaction.output_text ?? "").trim();
-  if (!text) throw new Error("Empty response from Gemini");
-
-  const jsonStr = text.replace(/^```(?:json)?\s*/, "").replace(/\s*```$/, "");
-  const parsed = JSON.parse(jsonStr);
-
+      required: ["exercises"],
+    },
+  );
+  const answers: any[] = Array.isArray(parsed?.exercises) ? parsed.exercises : [];
   return {
-    exercises: (parsed.exercises || []).map((ex: any) => {
-      const focusAreas: MuscleRatings = {};
-      for (const group of ALL_MUSCLE_GROUPS) {
-        const val = Number(ex.focusAreas?.[group]);
-        focusAreas[group] = Number.isInteger(val) && val >= 0 && val <= 5 ? val : 0;
-      }
-      return {
-        name: ex.name || "",
-        description: ex.description || "",
-        tip: ex.tip || "",
-        focusAreas,
-        unilateral: ex.unilateral === true,
-        loadType: parseLoadType(ex.loadType, ex.name || ""),
-      };
-    }),
+    exercises: answers.map((ex) => ({ name: String(ex?.name ?? ""), ...parseExercise(ex, String(ex?.name ?? "")) })),
   };
 }
 
@@ -167,28 +169,28 @@ export interface RecommendationContext {
 
 const ago = (days: number) => (days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`);
 
+const MAX_SENTENCE = 200;
+
+/** One friendly sentence about today's pick. Throws if the answer is unusable, so the caller keeps the calculated reason. */
 export async function explainRecommendation(ctx: RecommendationContext): Promise<string> {
-  const client = getClient();
-  const interaction = await client.interactions.create({
-    model: "gemini-3.1-flash-lite",
-    input: [
-      {
-        type: "text",
-        text: `You are a friendly strength coach. Today's workout has already been chosen: "${ctx.workoutName}". Explain in ONE short sentence (max 25 words) why it fits today. Don't suggest a different workout.
+  const parsed = await askJson(
+    `You are a friendly strength coach. Today's workout has already been chosen: "${ctx.workoutName}". Explain in ONE short sentence (max 25 words) why it fits today. Don't suggest a different workout.
 
 Facts:
 - Main muscles of this workout and their recovery: ${ctx.targets.map((t) => `${t.muscle} (${t.status})`).join(", ") || "unknown"}
 - Summary: ${ctx.reason}
 - Recent sessions: ${ctx.recentSessions.map((s) => `"${s.workoutName}" ${ago(s.daysAgo)}`).join("; ") || "none"}
-- Recent activities: ${ctx.recentActivities.map((a) => `${a.name} ${a.durationMinutes}min ${ago(a.daysAgo)}`).join("; ") || "none"}
-
-Return only the sentence, no quotes or markdown.`,
-      },
-    ],
-  });
-  const text = (interaction.output_text ?? "").trim();
-  if (!text) throw new Error("Empty response from Gemini");
-  return text;
+- Recent activities: ${ctx.recentActivities.map((a) => `${a.name} ${a.durationMinutes}min ${ago(a.daysAgo)}`).join("; ") || "none"}`,
+    { type: "object", properties: { sentence: { type: "string", maxLength: MAX_SENTENCE } }, required: ["sentence"] },
+  );
+  const sentence = String(parsed?.sentence ?? "").trim();
+  if (!sentence || sentence.length > MAX_SENTENCE) throw new Error("Unusable explanation");
+  const lower = sentence.toLowerCase();
+  const namesOther = ctx.recentSessions.some(
+    (s) => s.workoutName !== ctx.workoutName && lower.includes(s.workoutName.toLowerCase()),
+  );
+  if (namesOther) throw new Error("Explanation names a different workout");
+  return sentence;
 }
 
 // --- Feature 3: Natural Language Workout Builder ---
@@ -229,8 +231,39 @@ interface BuilderInput {
   availableEquipment?: string;
 }
 
+const GENERATED_WORKOUT_SCHEMA = {
+  type: "object",
+  properties: {
+    name: { type: "string", description: "Short workout name" },
+    description: { type: "string", description: "One sentence describing the workout focus" },
+    exercises: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          existingId: { type: "integer", description: "ID of an exercise from the library" },
+          newExercise: {
+            type: "object",
+            properties: {
+              name: { type: "string" },
+              ...EXERCISE_FIELDS,
+              equipment: { type: ["array", "null"], items: { type: "string" } },
+            },
+            required: ["name", ...EXERCISE_REQUIRED],
+          },
+          sets: { type: "integer" },
+          targetReps: { type: "integer" },
+          targetWeight: { type: ["number", "null"] },
+          targetUnit: { type: "string", enum: ["kg", "s", "band"] },
+        },
+        required: ["sets", "targetReps", "targetWeight", "targetUnit"],
+      },
+    },
+  },
+  required: ["name", "description", "exercises"],
+};
+
 export async function generateWorkout(input: BuilderInput): Promise<GeneratedWorkout> {
-  const client = getClient();
   const muscleList = ALL_MUSCLE_GROUPS.join(", ");
 
   const librarySection = input.availableExercises.length > 0
@@ -248,25 +281,11 @@ ${input.availableExercises.map((e) => {
 ONLY suggest exercises that can be performed with this equipment or bodyweight. Do not suggest exercises requiring equipment the user doesn't have.`
     : "";
 
-  const interaction = await client.interactions.create({
-    model: "gemini-3.1-flash-lite",
-    input: [
-      {
-        type: "text",
-        text: `You are a strength and conditioning coach. Create a workout based on this request: "${input.prompt}"
+  const parsed = await askJson(
+    `You are a strength and conditioning coach. Create a workout based on this request: "${input.prompt}"
 ${equipmentSection}
 
 ${librarySection}
-
-Return ONLY a JSON object (no markdown, no code fences):
-{
-  "name": "Short workout name",
-  "description": "One sentence describing the workout focus",
-  "exercises": [
-    { "existingId": 42, "sets": 3, "targetReps": 10, "targetWeight": 20, "targetUnit": "kg" },
-    { "newExercise": { "name": "Exercise Name", "description": "One sentence what it works", "tip": "One form cue", "focusAreas": { "Chest": 0, "Back": 0, ... }, "equipment": ["dumbbell"], "unilateral": false, "loadType": "weighted" }, "sets": 3, "targetReps": 10, "targetWeight": 20, "targetUnit": "kg" }
-  ]
-}
 
 Rules:
 - Pick 4-8 exercises that match the request
@@ -285,20 +304,15 @@ Rules:
   - For bodyweight exercises (no added load), set targetWeight to null
   - For weighted exercises, only use null when no reasonable estimate is possible at all
 - Order exercises logically (compound first, isolation last)`,
-      },
-    ],
-  });
-
-  const text = (interaction.output_text ?? "").trim();
-  const jsonStr = text.replace(/^```(?:json)?\s*/, "").replace(/\s*```$/, "");
-  const parsed = JSON.parse(jsonStr);
+    GENERATED_WORKOUT_SCHEMA,
+  );
 
   const validIds = new Set(input.availableExercises.map((e) => e.id));
 
   return {
-    name: parsed.name || "AI Workout",
-    description: parsed.description || "",
-    exercises: (parsed.exercises || []).map((e: any) => {
+    name: String(parsed?.name || "AI Workout"),
+    description: String(parsed?.description ?? ""),
+    exercises: (Array.isArray(parsed?.exercises) ? parsed.exercises : []).map((e: any) => {
       const base = {
         sets: Number(e.sets) || 3,
         targetReps: Number(e.targetReps) || 10,
@@ -314,20 +328,13 @@ Rules:
       }
 
       if (e.newExercise && e.newExercise.name) {
-        const fa: MuscleRatings = {};
-        for (const g of ALL_MUSCLE_GROUPS) {
-          fa[g] = Math.min(5, Math.max(0, Number(e.newExercise.focusAreas?.[g]) || 0));
-        }
+        const name = String(e.newExercise.name);
         return {
           ...base,
           newExercise: {
-            name: String(e.newExercise.name),
-            description: String(e.newExercise.description || ""),
-            tip: String(e.newExercise.tip || ""),
-            focusAreas: fa,
-            equipment: Array.isArray(e.newExercise.equipment) ? e.newExercise.equipment : null,
-            unilateral: e.newExercise.unilateral === true,
-            loadType: parseLoadType(e.newExercise.loadType, String(e.newExercise.name)),
+            name,
+            ...parseExercise(e.newExercise, name),
+            equipment: Array.isArray(e.newExercise.equipment) ? e.newExercise.equipment.map(String) : null,
           },
         };
       }
@@ -339,37 +346,13 @@ Rules:
 
 // --- Feature 4: Activity Classification ---
 
-export async function classifyActivity(
-  name: string
-): Promise<MuscleRatings> {
-  const client = getClient();
+export async function classifyActivity(name: string): Promise<MuscleRatings> {
   const muscleList = ALL_MUSCLE_GROUPS.join(", ");
-
-  const interaction = await client.interactions.create({
-    model: "gemini-3.1-flash-lite",
-    input: [
-      {
-        type: "text",
-        text: `You are a sports science expert. For the activity "${name}", estimate which muscle groups are worked and how intensely.
-
-Return ONLY a JSON object (no markdown, no code fences):
-{ "Chest": 0, "Back": 0, ... }
-
-Include ALL of these muscle groups: ${muscleList}
-Rate each 0-5 (0=not involved, 5=heavily worked).
+  const parsed = await askJson(
+    `You are a sports science expert. For the activity "${name}", estimate which muscle groups are worked and how intensely.
+Rate each of these 0-5 (0=not involved, 5=heavily worked): ${muscleList}.
 Consider the activity holistically — e.g. football works quads, hamstrings, calves, glutes, and core significantly.`,
-      },
-    ],
-  });
-
-  const text = (interaction.output_text ?? "").trim();
-  const jsonStr = text.replace(/^```(?:json)?\s*/, "").replace(/\s*```$/, "");
-  const parsed = JSON.parse(jsonStr);
-
-  const focusAreas: MuscleRatings = {};
-  for (const group of ALL_MUSCLE_GROUPS) {
-    const val = Number(parsed[group]);
-    focusAreas[group] = Number.isInteger(val) && val >= 0 && val <= 5 ? val : 0;
-  }
-  return focusAreas;
+    FOCUS_AREAS_SCHEMA,
+  );
+  return normalizeMuscleRatings(parsed);
 }

@@ -1,6 +1,6 @@
 import { getDb } from "@/lib/db";
-import { normalizeLoadData } from "@/lib/load";
-import type { Exercise, Workout, WorkoutExercise, Session, SessionSet, Activity, PersonalRecord, UserPreferences } from "@/types";
+import { LOAD_TYPES, TARGET_UNITS, normalizeLoadData } from "@/lib/load";
+import type { Exercise, Workout, WorkoutExercise, Session, SessionSet, Activity, UserPreferences } from "@/types";
 
 interface ExportData {
   version: 2;
@@ -12,7 +12,6 @@ interface ExportData {
     sessions: Session[];
     sessionSets: SessionSet[];
     activities: Activity[];
-    personalRecords: PersonalRecord[];
     userPreferences: UserPreferences[];
   };
 }
@@ -51,7 +50,6 @@ export async function exportAllData(): Promise<BackupResult> {
       sessions: await db.getAll("sessions"),
       sessionSets: await db.getAll("sessionSets"),
       activities: await db.getAll("activities"),
-      personalRecords: await db.getAll("personalRecords"),
       userPreferences: await db.getAll("userPreferences"),
     },
   };
@@ -87,6 +85,7 @@ function download(file: File) {
 }
 
 const REQUIRED_STORES = ["exercises", "workouts", "workoutExercises", "sessions", "sessionSets"] as const;
+// Older backups include an always-empty personalRecords list: it's validated but not restored.
 const OPTIONAL_STORES = ["activities", "personalRecords", "userPreferences"] as const;
 
 /** Parses and validates an export file completely, so import never clears data for a file it can't restore. */
@@ -107,6 +106,13 @@ export function parseExport(text: string): ExportData | LegacyExportData {
   };
   REQUIRED_STORES.forEach((s) => check(s, true));
   if (payload.version === 2) OPTIONAL_STORES.forEach((s) => check(s, false));
+  // A unit the app can't show rejects the file; an unknown load type is dropped and inferred again on import.
+  for (const row of [...payload.data.workoutExercises, ...payload.data.sessionSets]) {
+    if (row.targetUnit !== undefined && !TARGET_UNITS.includes(row.targetUnit)) throw new Error(`Unknown unit "${row.targetUnit}"`);
+  }
+  for (const exercise of payload.data.exercises) {
+    if (exercise.loadType !== undefined && !LOAD_TYPES.includes(exercise.loadType)) delete exercise.loadType;
+  }
   return payload;
 }
 
@@ -164,9 +170,6 @@ export async function importData(file: File): Promise<{ success: boolean; messag
         const v2 = payload as ExportData;
         for (const item of v2.data.activities ?? []) {
           await tx.objectStore("activities").put(item);
-        }
-        for (const item of v2.data.personalRecords ?? []) {
-          await tx.objectStore("personalRecords").put(item);
         }
         for (const item of v2.data.userPreferences ?? []) {
           await tx.objectStore("userPreferences").put(item);

@@ -158,3 +158,22 @@ describe("deleteWorkout", () => {
     expect(await db.getWorkoutExercises(w)).toEqual([]);
   });
 });
+
+describe("updateExercise", () => {
+  it("moves live plans to the new load type's unit and leaves archived ones and Sets alone", async () => {
+    const exerciseId = await db.createExercise({ ...exerciseInput("Mini Band Walk"), loadType: "bodyweight" });
+    const live = await db.createWorkout({ name: "Live", description: null });
+    const old = await db.createWorkout({ name: "Old", description: null });
+    await db.addWorkoutExercise({ workoutId: live, exerciseId, sets: 3, targetReps: 12, targetWeight: 72, targetUnit: "kg", orderIndex: 0 });
+    await db.addWorkoutExercise({ workoutId: old, exerciseId, sets: 3, targetReps: 12, targetWeight: 72, targetUnit: "kg", orderIndex: 0 });
+    const conn = await db.getDb();
+    await conn.put("workouts", { ...(await conn.get("workouts", old))!, archivedAt: "2026-12-01" });
+
+    const ex = (await db.getExercise(exerciseId))!;
+    await db.updateExercise({ ...ex, loadType: "band" });
+
+    const plans = await conn.getAllFromIndex("workoutExercises", "byExercise", exerciseId);
+    expect(plans.map((p) => `${p.workoutId}:${p.targetUnit}:${p.targetWeight}`).sort()).toEqual([`${live}:band:3`, `${old}:kg:72`].sort());
+  });
+});
+

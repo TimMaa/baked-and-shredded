@@ -22,6 +22,7 @@ export function ExercisesPage() {
   const [unilateral, setUnilateral] = useState(false);
   const [loadType, setLoadType] = useState<LoadType>("bodyweight");
   const [classifying, setClassifying] = useState(false);
+  const [aiError, setAiError] = useState("");
   const [reanalyzing, setReanalyzing] = useState(false);
   const [reanalyzeProgress, setReanalyzeProgress] = useState("");
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -40,6 +41,7 @@ export function ExercisesPage() {
     let isUnilateral = false;
     let exLoadType = loadTypeFromName(name.trim());
 
+    setAiError("");
     if (gemini.isConfigured()) {
       try {
         const result = await gemini.classifyExercise(name.trim());
@@ -48,8 +50,8 @@ export function ExercisesPage() {
         focusAreas = result.focusAreas;
         isUnilateral = result.unilateral;
         exLoadType = result.loadType;
-      } catch {
-        // proceed without AI
+      } catch (e) {
+        setAiError(`${(e as Error).message} Added without AI details.`);
       }
     }
 
@@ -72,6 +74,7 @@ export function ExercisesPage() {
     if (names.length === 0) return;
 
     setClassifying(true);
+    setAiError("");
     const BATCH_SIZE = 5;
 
     for (let i = 0; i < names.length; i += BATCH_SIZE) {
@@ -83,20 +86,22 @@ export function ExercisesPage() {
           const result = await gemini.reanalyzeExercises(
             batch.map((n, idx) => ({ id: -(i + idx), name: n }))
           );
-          for (const analyzed of result.exercises) {
+          // Every typed name is added, even one Gemini left out of its answer.
+          for (const n of batch) {
+            const analyzed = result.exercises.find((a) => a.name === n);
             await create({
-              name: analyzed.name,
-              description: analyzed.description || null,
-              tip: analyzed.tip || null,
-              focusAreas: analyzed.focusAreas,
+              name: n,
+              description: analyzed?.description || null,
+              tip: analyzed?.tip || null,
+              focusAreas: analyzed?.focusAreas ?? createDefaultMuscleRatings(),
               equipment: null,
-              unilateral: analyzed.unilateral,
-              loadType: analyzed.loadType,
+              unilateral: analyzed?.unilateral ?? false,
+              loadType: analyzed?.loadType ?? loadTypeFromName(n),
             });
           }
           continue;
-        } catch {
-          // fall through to manual create
+        } catch (e) {
+          setAiError(`${(e as Error).message} Added without AI details.`);
         }
       }
 
@@ -161,6 +166,7 @@ export function ExercisesPage() {
   const handleAiFill = async () => {
     if (!name.trim() || !gemini.isConfigured()) return;
     setClassifying(true);
+    setAiError("");
     try {
       const result = await gemini.classifyExercise(name.trim());
       setDescription(result.description);
@@ -168,8 +174,8 @@ export function ExercisesPage() {
       setMuscleRatings(result.focusAreas);
       setUnilateral(result.unilateral);
       setLoadType(result.loadType);
-    } catch {
-      // silently fail
+    } catch (e) {
+      setAiError((e as Error).message);
     }
     setClassifying(false);
   };
@@ -203,6 +209,7 @@ export function ExercisesPage() {
   const handleReanalyzeAll = async () => {
     if (exercises.length === 0 || !gemini.isConfigured()) return;
     setReanalyzing(true);
+    setAiError("");
     setReanalyzeProgress(`Analyzing ${exercises.length} exercises...`);
     try {
       const BATCH_SIZE = 10;
@@ -225,9 +232,9 @@ export function ExercisesPage() {
         }
       }
       setReanalyzeProgress("");
-    } catch {
-      setReanalyzeProgress("Analysis failed");
-      setTimeout(() => setReanalyzeProgress(""), 3000);
+    } catch (e) {
+      setReanalyzeProgress("");
+      setAiError(`${(e as Error).message} Exercises analysed so far were saved.`);
     }
     setReanalyzing(false);
   };
@@ -247,6 +254,8 @@ export function ExercisesPage() {
       </div>
 
       {/* Quick add — name-first, AI auto-classifies */}
+      {aiError && <p role="alert" className="text-sm text-destructive">{aiError}</p>}
+
       {!editingId && (
         <div className="flex gap-2">
           <Input

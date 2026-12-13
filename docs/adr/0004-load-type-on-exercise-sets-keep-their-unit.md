@@ -2,7 +2,7 @@
 
 Every Set used to be either kg or seconds. Bodyweight exercises were logged as 72, 71, 0 or no weight, so "Last time" showed "72 kg" for push-ups, and bands had no way to be recorded at all.
 
-Now each Exercise has a required `loadType`: weighted, bodyweight, band or timed. It only sets defaults: which unit a new Workout Exercise gets, whether a weight field shows, how loads are shown and how progression is suggested. A Set's `targetUnit` is fixed when it's logged and is never rewritten. For unit "band", the weight field holds the band level 1-5 (Extra light to Extra heavy), so no new field was needed.
+Now each Exercise has a required `loadType`: weighted, bodyweight, band or timed. It sets defaults, and changing it moves the Exercise's plans in non-archived Workouts to the new unit (`planForLoadType`): which unit a new Workout Exercise gets, whether a weight field shows, how loads are shown and how progression is suggested. A Set's `targetUnit` is fixed when it's logged and is never rewritten. For unit "band", the weight field holds the band level 1-5 (Extra light to Extra heavy), so no new field was needed.
 
 Existing data gets a load type in the DB v5 migration, and older backups get one on import, by the same `normalizeLoadData()`:
 - newest use in seconds → timed; "band" in the name → band; weighted equipment → weighted;

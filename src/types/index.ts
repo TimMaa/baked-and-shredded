@@ -117,15 +117,6 @@ export interface Activity {
   notes: string | null;
 }
 
-export interface PersonalRecord {
-  id?: number;
-  exerciseId: number;
-  type: "weight" | "reps" | "time";
-  value: number;
-  sessionId: number;
-  achievedAt: string;
-}
-
 export interface UserPreferences {
   id: 1;
   availableEquipment: string;

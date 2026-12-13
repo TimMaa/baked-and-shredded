@@ -6,10 +6,9 @@ import type {
   Session,
   SessionSet,
   Activity,
-  PersonalRecord,
   UserPreferences,
 } from "@/types";
-import { normalizeLoadData } from "@/lib/load";
+import { normalizeLoadData, planForLoadType } from "@/lib/load";
 
 interface BakedDB {
   exercises: {
@@ -40,9 +39,10 @@ interface BakedDB {
     value: Activity;
     indexes: { byPerformedAt: string };
   };
+  // Never written: PRs are derived from Sets. Kept so removing it doesn't need a DB version bump.
   personalRecords: {
     key: number;
-    value: PersonalRecord;
+    value: unknown;
     indexes: { byExercise: number };
   };
   userPreferences: {
@@ -181,9 +181,20 @@ export async function getExercise(id: number): Promise<Exercise | undefined> {
   return db.get("exercises", id);
 }
 
+/** Saves an Exercise. A changed load type moves its plans in non-archived Workouts to the new unit (ADR 0004). */
 export async function updateExercise(exercise: Exercise): Promise<void> {
   const db = await getDb();
-  await db.put("exercises", exercise);
+  const tx = db.transaction(["exercises", "workoutExercises", "workouts"], "readwrite");
+  const before = await tx.objectStore("exercises").get(exercise.id!);
+  await tx.objectStore("exercises").put(exercise);
+  if (before && before.loadType !== exercise.loadType) {
+    for (const we of await tx.objectStore("workoutExercises").index("byExercise").getAll(exercise.id!)) {
+      const workout = await tx.objectStore("workouts").get(we.workoutId);
+      const moved = !workout?.archivedAt && planForLoadType(we, exercise.loadType);
+      if (moved) await tx.objectStore("workoutExercises").put(moved);
+    }
+  }
+  await tx.done;
 }
 
 /**
@@ -449,24 +460,6 @@ export async function deleteActivity(id: number): Promise<void> {
   await db.delete("activities", id);
 }
 
-// --- Personal Records ---
-
-export async function addPersonalRecord(
-  record: Omit<PersonalRecord, "id">
-): Promise<number> {
-  const db = await getDb();
-  return db.add("personalRecords", record as PersonalRecord) as Promise<number>;
-}
-
-export async function getPersonalRecords(exerciseId: number): Promise<PersonalRecord[]> {
-  const db = await getDb();
-  return db.getAllFromIndex("personalRecords", "byExercise", exerciseId);
-}
-
-export async function getAllPersonalRecords(): Promise<PersonalRecord[]> {
-  const db = await getDb();
-  return db.getAll("personalRecords");
-}
 
 // --- User Preferences ---
 

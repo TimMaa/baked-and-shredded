@@ -29,6 +29,8 @@ const validData = {
   workoutExercises: [],
   sessions: [],
   sessionSets: [],
+  // Older backups carry the never-written personalRecords store.
+  personalRecords: [{ id: 1, exerciseId: 7, type: "weight", value: 20, sessionId: 1, achievedAt: "2026-01-01" }],
 };
 
 async function seedExercise() {
@@ -65,5 +67,22 @@ describe("importData", () => {
     // Older backups have no archivedAt: those Exercises must count as active.
     expect((await db.getActiveExercises()).map((e) => e.name)).toEqual(["Goblet Squat"]);
     expect((await db.getAllExercises())[0].loadType).toBe("bodyweight"); // older backup without loadType
+  });
+
+  it("rejects a file with a unit the app doesn't know", async () => {
+    await seedExercise();
+    const bad = { ...validData, workoutExercises: [{ id: 1, workoutId: 1, exerciseId: 7, sets: 3, targetReps: 10, targetWeight: 5, targetUnit: "lbs", order: 0 }] };
+
+    const result = await transfer.importData(exportFile(bad));
+
+    expect(result.success).toBe(false);
+    expect((await db.getAllExercises()).map((e) => e.name)).toEqual(["Existing"]);
+  });
+
+  it("infers a load type again when the stored one is unknown", async () => {
+    const data = { ...validData, exercises: [{ ...validData.exercises[0], name: "Kettlebell Swing", loadType: "heavy" }] };
+
+    expect((await transfer.importData(exportFile(data))).success).toBe(true);
+    expect((await db.getAllExercises())[0].loadType).toBe("weighted");
   });
 });

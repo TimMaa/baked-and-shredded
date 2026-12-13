@@ -20,6 +20,7 @@ export function WorkoutsPage() {
   const [description, setDescription] = useState("");
   const [aiPrompt, setAiPrompt] = useState("");
   const [generatingAi, setGeneratingAi] = useState(false);
+  const [aiError, setAiError] = useState("");
   const [sessions, setSessions] = useState<Session[]>([]);
 
   useEffect(() => {
@@ -37,23 +38,13 @@ export function WorkoutsPage() {
   const handleAiGenerate = async () => {
     if (!aiPrompt.trim()) return;
     setGeneratingAi(true);
+    setAiError("");
     try {
-      const [allExercises, allSessionSets, allPersonalRecords] = await Promise.all([
-        db.getActiveExercises(),
-        db.getAllSessionSets(),
-        db.getAllPersonalRecords(),
-      ]);
+      const [allExercises, allSessionSets] = await Promise.all([db.getActiveExercises(), db.getAllSessionSets()]);
 
-      const bestWeightByExercise = new Map<number, number>();
-      for (const pr of allPersonalRecords) {
-        if (pr.type !== "weight") continue;
-        const current = bestWeightByExercise.get(pr.exerciseId);
-        if (current === undefined || pr.value > current) {
-          bestWeightByExercise.set(pr.exerciseId, pr.value);
-        }
-      }
-
+      // Recent and best logged kg per Exercise; only used for weighted Exercises below.
       const recentWeightByExercise = new Map<number, { value: number; at: number }>();
+      const bestWeightByExercise = new Map<number, number>();
       for (const set of allSessionSets) {
         if (set.targetUnit !== "kg" || set.actualWeight == null) continue;
         const at = new Date(set.completedAt).getTime();
@@ -61,6 +52,7 @@ export function WorkoutsPage() {
         if (!current || at > current.at) {
           recentWeightByExercise.set(set.exerciseId, { value: set.actualWeight, at });
         }
+        bestWeightByExercise.set(set.exerciseId, Math.max(bestWeightByExercise.get(set.exerciseId) ?? 0, set.actualWeight));
       }
 
       const availableExercises = allExercises.map((e) => ({
@@ -116,7 +108,7 @@ export function WorkoutsPage() {
       }
 
       if (resolvedExercises.length === 0) {
-        alert("Workout generation failed — no exercises could be resolved. Try again.");
+        setAiError("Gemini's workout had no usable exercises. Try again or rephrase.");
         setGeneratingAi(false);
         return;
       }
@@ -142,8 +134,8 @@ export function WorkoutsPage() {
       setAiPrompt("");
       await refresh();
       navigate(`/library/workout/${workoutId}`);
-    } catch {
-      alert("Workout generation failed. Please try again.");
+    } catch (e) {
+      setAiError((e as Error).message);
     }
     setGeneratingAi(false);
   };
@@ -198,6 +190,7 @@ export function WorkoutsPage() {
                 <><Sparkles className="size-3.5" /> Generate Workout</>
               )}
             </Button>
+            {aiError && <p role="alert" className="text-sm text-destructive">{aiError}</p>}
           </CardContent>
         </Card>
       )}
