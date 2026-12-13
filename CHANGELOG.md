@@ -4,6 +4,11 @@ What changed in each release of Baked & Shredded, written for the person using i
 
 ## [Unreleased]
 
+## [1.8.2] - 2026-12-13
+
+### Fixed
+- When the app breaks, it no longer shows a blank screen. It shows what went wrong, with Reload and "Reset app files" (downloads the app again; your workouts stay).
+
 ## [1.8.1] - 2026-12-13
 
 ### Fixed
@@ -119,7 +124,8 @@ Back up before updating: this version converts your data once (see Settings → 
 
 First versioned release.
 
-[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.8.1...HEAD
+[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.8.2...HEAD
+[1.8.2]: https://github.com/TimMaa/baked-and-shredded/compare/v1.8.1...v1.8.2
 [1.8.1]: https://github.com/TimMaa/baked-and-shredded/compare/v1.8.0...v1.8.1
 [1.8.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.6.1...v1.7.0

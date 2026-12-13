@@ -37,7 +37,7 @@ Each issue ships with its own docs, never batched:
 
 ```
 src/
-  main.tsx              Entry point (StrictMode + createRoot), requests persistent storage
+  main.tsx              Entry point (StrictMode + createRoot, uncaught errors → crash screen), requests persistent storage
   App.tsx               BrowserRouter, routes, ThemeProvider (next-themes), update/sign-in/install bars (usePWA)
   index.css             Tailwind imports, theme tokens, light/dark variables
 
@@ -139,7 +139,7 @@ Vitest: IndexedDB logic (`db.test.ts`, `db.migration.test.ts`, `dataTransfer.tes
 
 ## PWA
 
-`vite-plugin-pwa` with `injectManifest` strategy. Manifest defined inline in `vite.config.ts`. Service worker at `src/sw/service-worker.ts` (Workbox precaching, every app route served from the precache except `/cdn-cgi/` and `?reauth=`, `skipWaiting` on install). `usePWA` manages the install prompt, "New version ready" (on `controllerchange`, or when the page's own bundle is no longer precached), update checks on open and hourly, and "Sign in" when a check fails while online (expired Cloudflare Access session). Don't add code splitting without revisiting ADR 0005.
+`vite-plugin-pwa` with `injectManifest` strategy. Manifest defined inline in `vite.config.ts`. Service worker at `src/sw/service-worker.ts` (Workbox precaching, every app route served from the precache except `/cdn-cgi/` and `?reauth=`, `skipWaiting` on install). `usePWA` manages the install prompt, "New version ready" (on `controllerchange`, or when the page's own bundle is no longer precached), update checks on open and hourly, and "Sign in" when a check fails while online (expired Cloudflare Access session). Don't add code splitting without revisiting ADR 0005. `index.html` has an inline crash screen (plain script, outside the bundle): any error, or no render within 8 s, shows the error with Reload and "Reset app files" (unregisters the service worker and clears caches, never IndexedDB).
 
 ## External APIs
 

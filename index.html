@@ -12,6 +12,42 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // Crash screen instead of a blank page (also for errors before the app starts, e.g. its script not loading).
+      // Plain script, not part of the bundle, so it works when the bundle doesn't. Never touches IndexedDB.
+      (function () {
+        var errors = [];
+        function note(text) { errors.push(String(text)); }
+        window.addEventListener("error", function (e) {
+          note(e.error && e.error.stack ? e.error.stack : e.message || ("Failed to load " + ((e.target && (e.target.src || e.target.href)) || "a file")));
+        }, true);
+        window.addEventListener("unhandledrejection", function (e) { note(e.reason && e.reason.stack ? e.reason.stack : e.reason); });
+        window.showCrash = function (text) {
+          if (text) note(text);
+          var box = document.createElement("div");
+          box.style.cssText = "padding:24px;font-family:system-ui,sans-serif;max-width:28rem;margin:auto";
+          box.innerHTML = '<h1 style="font-size:20px;margin-bottom:8px">Something went wrong</h1>' +
+            "<p>Your workouts are safe. Try Reload. If that doesn't help, Reset app files downloads the app again (your data stays). If it keeps happening, send a screenshot of the text below.</p>" +
+            '<pre style="white-space:pre-wrap;font-size:11px;background:#eee;padding:8px;margin:12px 0;max-height:45vh;overflow:auto"></pre>' +
+            '<button style="padding:10px 16px;font-size:16px;margin-right:8px">Reload</button>' +
+            '<button style="padding:10px 16px;font-size:16px">Reset app files</button>';
+          box.querySelector("pre").textContent = (document.documentElement.dataset.version || "") + "\n" + (errors.join("\n\n") || "The app didn't start.");
+          var buttons = box.querySelectorAll("button");
+          buttons[0].onclick = function () { location.reload(); };
+          buttons[1].onclick = function () {
+            var sw = navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }) : Promise.resolve();
+            var cache = window.caches ? caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }) : Promise.resolve();
+            Promise.all([sw, cache]).then(function () { location.replace("/?reauth=1"); }, function () { location.replace("/?reauth=1"); });
+          };
+          document.body.replaceChildren(box);
+        };
+        // Started = the app rendered something. Give a slow phone 8 s.
+        setTimeout(function () {
+          var root = document.getElementById("root");
+          if (root && !root.hasChildNodes()) window.showCrash();
+        }, 8000);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
