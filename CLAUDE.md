@@ -129,7 +129,7 @@ Vitest: IndexedDB logic (`db.test.ts`, `db.migration.test.ts`, `dataTransfer.tes
 
 ## PWA
 
-`vite-plugin-pwa` with `injectManifest` strategy. Manifest defined inline in `vite.config.ts`. Service worker at `src/sw/service-worker.ts` (Workbox precaching). `usePWA` hook manages install prompt and updates.
+`vite-plugin-pwa` with `injectManifest` strategy. Manifest defined inline in `vite.config.ts`. Service worker at `src/sw/service-worker.ts` (Workbox precaching, `skipWaiting` on install). `usePWA` manages the install prompt, "New version ready" (on `controllerchange`, or when the page's own bundle is no longer precached), update checks on open and hourly, and "Sign in" when a check fails while online (expired Cloudflare Access session). Don't add code splitting without revisiting ADR 0005.
 
 ## External APIs
 

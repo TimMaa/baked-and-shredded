@@ -39,7 +39,8 @@ interface BakedDB {
     value: Activity;
     indexes: { byPerformedAt: string };
   };
-  // Never written: PRs are derived from Sets. Kept so removing it doesn't need a DB version bump.
+  // ponytail: never written (PRs are derived from Sets); kept to avoid a DB bump just to delete it.
+  // Next time DB_VERSION goes up for another reason, add `if (oldVersion < N) db.deleteObjectStore("personalRecords")`.
   personalRecords: {
     key: number;
     value: unknown;

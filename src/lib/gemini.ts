@@ -37,7 +37,8 @@ async function askJson(prompt: string, schema: object): Promise<any> {
         input: [{ type: "text", text: prompt }],
         response_format: { type: "text", mime_type: "application/json", schema },
       },
-      { timeout: DEADLINE_MS },
+      // One signal for all retries makes the deadline total, not per attempt. No retry on 429: say so at once.
+      { fetchOptions: { signal: AbortSignal.timeout(DEADLINE_MS) }, retry_codes: ["408", "409", "5XX"] },
     );
     text = interaction.output_text ?? "";
   } catch (e) {

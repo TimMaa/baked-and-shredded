@@ -5,8 +5,8 @@ declare const self: ServiceWorkerGlobalScope;
 
 precacheAndRoute(self.__WB_MANIFEST);
 
-self.addEventListener("message", (event) => {
-  if (event.data?.type === "SKIP_WAITING") {
-    self.skipWaiting();
-  }
+// Activate new versions at once instead of waiting in reg.waiting (the page offers a reload).
+// Safe only while there's no code splitting: an open old page never asks for chunks the new precache dropped.
+self.addEventListener("install", () => {
+  void self.skipWaiting();
 });

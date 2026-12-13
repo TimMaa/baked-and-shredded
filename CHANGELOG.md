@@ -4,6 +4,17 @@ What changed in each release of Baked & Shredded, written for the person using i
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-13
+
+### Added
+- When your sign-in has expired and new versions can't load, a "Sign in" bar appears.
+
+### Changed
+- New versions are noticed reliably: reopening the app after an update shows "New version ready", and Reload switches to it. The app also checks for updates every hour while it's open.
+
+### Fixed
+- When AI doesn't answer, "took too long" now appears after 90 seconds instead of several minutes, and "limit reached" appears right away.
+
 ## [1.5.0] - 2026-12-13
 
 ### Changed
@@ -70,7 +81,8 @@ Back up before updating: this version converts your data once (see Settings → 
 
 First versioned release.
 
-[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.2.0...v1.3.0

@@ -16,7 +16,7 @@ function RedirectWorkoutDetail() {
 }
 
 export default function App() {
-  const { canInstall, install, updateAvailable, reloadForUpdate, isOnline } = usePWA();
+  const { canInstall, install, updateAvailable, reloadForUpdate, needsSignIn, signIn, isOnline } = usePWA();
 
   return (
     <ThemeProvider attribute="class" defaultTheme="light">
@@ -29,9 +29,17 @@ export default function App() {
           )}
           {updateAvailable && (
             <div className="flex items-center justify-between bg-primary px-4 py-2 text-primary-foreground">
-              <span className="text-sm">App update available</span>
+              <span className="text-sm">New version ready</span>
               <button onClick={reloadForUpdate} className="rounded bg-primary-foreground px-3 py-1 text-xs font-medium text-primary">
                 Reload
+              </button>
+            </div>
+          )}
+          {needsSignIn && !updateAvailable && (
+            <div className="flex items-center justify-between bg-primary px-4 py-2 text-primary-foreground">
+              <span className="text-sm">Signed out, so updates can't load</span>
+              <button onClick={signIn} className="rounded bg-primary-foreground px-3 py-1 text-xs font-medium text-primary">
+                Sign in
               </button>
             </div>
           )}
