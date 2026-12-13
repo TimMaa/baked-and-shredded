@@ -25,6 +25,7 @@ Two gh accounts are logged in, and the active one may be a work account that can
   - **Decisions**: each one with its why, linking any ADR
   - **Verified**: how, honestly (tests, browser at phone width, real Gemini call)
   - **Known limits**: anything deferred, as a new issue or under Parked in the map
+  - Commit hashes and versions only after they exist: paste them from `git log` output, or substitute `$(git rev-parse --short HEAD)` in the same command that posts the comment. Never type a hash from memory, because a wrong one sends the next session to the wrong code.
 - **Paused or postponed**: comment on the issue and on the map (#8) with the date and why. Don't leave it only in chat.
 - **Designed but not built**: post a "Design notes" comment (approach and why, open decisions with a recommendation) so a fresh session can start from it.
 - **Open decisions** in an issue body are written as "Decide: A vs B. Record as an ADR and add the term to CONTEXT.md."
