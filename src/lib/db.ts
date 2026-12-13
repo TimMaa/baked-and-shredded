@@ -9,6 +9,7 @@ import type {
   UserPreferences,
 } from "@/types";
 import { normalizeLoadData, planForLoadType } from "@/lib/load";
+import { normalizeEquipment, parseEquipmentText } from "@/lib/equipment";
 
 interface BakedDB {
   exercises: {
@@ -39,13 +40,6 @@ interface BakedDB {
     value: Activity;
     indexes: { byPerformedAt: string };
   };
-  // ponytail: never written (PRs are derived from Sets); kept to avoid a DB bump just to delete it.
-  // Next time DB_VERSION goes up for another reason, add `if (oldVersion < N) db.deleteObjectStore("personalRecords")`.
-  personalRecords: {
-    key: number;
-    value: unknown;
-    indexes: { byExercise: number };
-  };
   userPreferences: {
     key: number;
     value: UserPreferences;
@@ -53,7 +47,7 @@ interface BakedDB {
 }
 
 const DB_NAME = "baked-and-shredded";
-const DB_VERSION = 5;
+const DB_VERSION = 6;
 
 let dbPromise: Promise<IDBPDatabase<BakedDB>> | null = null;
 
@@ -103,11 +97,7 @@ export function getDb(): Promise<IDBPDatabase<BakedDB>> {
           });
           activities.createIndex("byPerformedAt", "performedAt");
 
-          const personalRecords = db.createObjectStore("personalRecords", {
-            keyPath: "id",
-            autoIncrement: true,
-          });
-          personalRecords.createIndex("byExercise", "exerciseId");
+          // A personalRecords store was created here until v6; it was never written and v6 deletes it.
 
           db.createObjectStore("userPreferences", {
             keyPath: "id",
@@ -145,6 +135,15 @@ export function getDb(): Promise<IDBPDatabase<BakedDB>> {
           });
           for (const e of changed.exercises) await transaction.objectStore("exercises").put(e);
           for (const w of changed.workoutExercises) await transaction.objectStore("workoutExercises").put(w);
+        }
+
+        if (oldVersion < 6) {
+          // personalRecords was never written (PRs come from Sets). Available equipment becomes a tag list.
+          const untyped = db as unknown as IDBPDatabase;
+          if (untyped.objectStoreNames.contains("personalRecords")) untyped.deleteObjectStore("personalRecords");
+          const prefs = transaction.objectStore("userPreferences");
+          const current = await prefs.get(1);
+          if (current) await prefs.put(normalizePreferences(current));
         }
       },
     });
@@ -466,7 +465,7 @@ export async function deleteActivity(id: number): Promise<void> {
 
 const DEFAULT_PREFERENCES: UserPreferences = {
   id: 1,
-  availableEquipment: "",
+  availableEquipment: [],
   restTimerSeconds: 90,
   weeklyFrequencyGoal: 3,
 };
@@ -474,7 +473,17 @@ const DEFAULT_PREFERENCES: UserPreferences = {
 export async function getUserPreferences(): Promise<UserPreferences> {
   const db = await getDb();
   const prefs = await db.get("userPreferences", 1);
-  return prefs ?? DEFAULT_PREFERENCES;
+  return prefs ? normalizePreferences(prefs) : DEFAULT_PREFERENCES;
+}
+
+/** Older records (and backups) hold available equipment as free text; it's a tag list since v6. */
+export function normalizePreferences(prefs: UserPreferences): UserPreferences {
+  const raw = prefs.availableEquipment as unknown;
+  return {
+    ...DEFAULT_PREFERENCES,
+    ...prefs,
+    availableEquipment: typeof raw === "string" ? parseEquipmentText(raw) : normalizeEquipment(raw),
+  };
 }
 
 export async function saveUserPreferences(prefs: UserPreferences): Promise<void> {

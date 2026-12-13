@@ -12,6 +12,7 @@ export interface Exercise {
   description: string | null;
   tip: string | null;
   focusAreas: MuscleRatings;
+  /** Equipment tags (lib/equipment.ts); [] = none needed, null = not tagged yet. */
   equipment: string[] | null;
   loadType: LoadType;
   /** True if each side is worked separately (e.g. single-arm row, dead bug) — a Set means one rep per side. */
@@ -119,7 +120,8 @@ export interface Activity {
 
 export interface UserPreferences {
   id: 1;
-  availableEquipment: string;
+  /** Equipment tags (lib/equipment.ts). Free text before DB v6. */
+  availableEquipment: string[];
   restTimerSeconds: number;
   weeklyFrequencyGoal: number;
 }

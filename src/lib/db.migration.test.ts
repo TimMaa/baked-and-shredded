@@ -3,7 +3,7 @@ import { openDB } from "idb";
 import { afterEach, expect, it, vi } from "vitest";
 
 const DB_NAME = "baked-and-shredded";
-const STORES = ["exercises", "workouts", "workoutExercises", "sessions", "sessionSets", "activities", "personalRecords"];
+const STORES = ["exercises", "workouts", "workoutExercises", "sessions", "sessionSets", "activities", "personalRecords", "userPreferences"];
 
 afterEach(async () => {
   await new Promise<void>((resolve) => {
@@ -51,5 +51,22 @@ it("v5 migration gives every Exercise a load type without touching Sets", async 
   const conn = await db.getDb();
   expect(await conn.get("workoutExercises", 1)).toMatchObject({ targetUnit: "band", targetWeight: 3 });
   expect(await conn.get("sessionSets", 1)).toMatchObject({ targetUnit: "kg", actualWeight: 72 });
+  conn.close();
+});
+
+it("v6 migration turns free-text equipment into tags and drops personalRecords", async () => {
+  const v5 = await openDB(DB_NAME, 5, {
+    upgrade(db) {
+      for (const name of STORES) db.createObjectStore(name, { keyPath: "id", autoIncrement: true });
+    },
+  });
+  await v5.add("userPreferences", { id: 1, availableEquipment: "Dumbbells, resistance bands\npull-up bar" });
+  v5.close();
+
+  vi.resetModules();
+  const db = await import("./db");
+  const conn = await db.getDb();
+  expect((await conn.get("userPreferences", 1)).availableEquipment).toEqual(["dumbbell", "resistance band", "pull-up bar"]);
+  expect(conn.objectStoreNames.contains("personalRecords" as never)).toBe(false);
   conn.close();
 });

@@ -1,4 +1,5 @@
-import { getDb } from "@/lib/db";
+import { getDb, normalizePreferences } from "@/lib/db";
+import { normalizeEquipment } from "@/lib/equipment";
 import { LOAD_TYPES, TARGET_UNITS, normalizeLoadData } from "@/lib/load";
 import type { Exercise, Workout, WorkoutExercise, Session, SessionSet, Activity, UserPreferences } from "@/types";
 
@@ -85,7 +86,7 @@ function download(file: File) {
 }
 
 const REQUIRED_STORES = ["exercises", "workouts", "workoutExercises", "sessions", "sessionSets"] as const;
-// Older backups include an always-empty personalRecords list: it's validated but not restored.
+// Older backups include an always-empty personalRecords list: it's validated but not restored (the store is gone since v6).
 const OPTIONAL_STORES = ["activities", "personalRecords", "userPreferences"] as const;
 
 /** Parses and validates an export file completely, so import never clears data for a file it can't restore. */
@@ -136,7 +137,7 @@ export async function importData(file: File): Promise<{ success: boolean; messag
     const db = await getDb();
     const allStores = [
       "exercises", "workouts", "workoutExercises", "sessions", "sessionSets",
-      "activities", "personalRecords", "userPreferences",
+      "activities", "userPreferences",
     ] as const;
     const tx = db.transaction([...allStores], "readwrite");
 
@@ -147,11 +148,10 @@ export async function importData(file: File): Promise<{ success: boolean; messag
       await tx.objectStore("workouts").clear();
       await tx.objectStore("exercises").clear();
       await tx.objectStore("activities").clear();
-      await tx.objectStore("personalRecords").clear();
       await tx.objectStore("userPreferences").clear();
 
       for (const item of payload.data.exercises) {
-        await tx.objectStore("exercises").put(item);
+        await tx.objectStore("exercises").put({ ...item, equipment: item.equipment == null ? null : normalizeEquipment(item.equipment) });
       }
       for (const item of payload.data.workouts) {
         await tx.objectStore("workouts").put(item);
@@ -172,7 +172,7 @@ export async function importData(file: File): Promise<{ success: boolean; messag
           await tx.objectStore("activities").put(item);
         }
         for (const item of v2.data.userPreferences ?? []) {
-          await tx.objectStore("userPreferences").put(item);
+          await tx.objectStore("userPreferences").put(normalizePreferences(item));
         }
       }
     } catch (e) {

@@ -69,6 +69,14 @@ describe("importData", () => {
     expect((await db.getAllExercises())[0].loadType).toBe("bodyweight"); // older backup without loadType
   });
 
+  it("restores an older backup with free-text equipment as tags", async () => {
+    const result = await transfer.importData(exportFile({ ...validData, userPreferences: [{ id: 1, availableEquipment: "Dumbbells, bench" }] }));
+
+    expect(result.success).toBe(true);
+    expect((await db.getUserPreferences()).availableEquipment).toEqual(["dumbbell", "bench"]);
+    expect((await db.getAllExercises())[0].equipment).toBeNull(); // untagged stays untagged
+  });
+
   it("rejects a file with a unit the app doesn't know", async () => {
     await seedExercise();
     const bad = { ...validData, workoutExercises: [{ id: 1, workoutId: 1, exerciseId: 7, sets: 3, targetReps: 10, targetWeight: 5, targetUnit: "lbs", order: 0 }] };

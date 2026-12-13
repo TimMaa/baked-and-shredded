@@ -5,6 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Download, Upload, Sun, Moon } from "lucide-react";
 import { exportAllData, importData, getLastBackupAt } from "@/lib/dataTransfer";
 import * as db from "@/lib/db";
+import { libraryEquipment } from "@/lib/equipment";
+import { EquipmentPicker } from "@/components/workouts/EquipmentPicker";
 import type { UserPreferences } from "@/types";
 
 export function SettingsPage() {
@@ -12,7 +14,7 @@ export function SettingsPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [importMessage, setImportMessage] = useState<{ success: boolean; text: string } | null>(null);
   const [prefs, setPrefs] = useState<UserPreferences | null>(null);
-  const [equipmentDraft, setEquipmentDraft] = useState("");
+  const [libraryTags, setLibraryTags] = useState<string[]>([]);
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [lastBackup, setLastBackup] = useState(getLastBackupAt);
 
@@ -29,25 +31,25 @@ export function SettingsPage() {
     setBackupNote(result === "downloaded" ? "Saved to Downloads." : null);
   };
 
-  useEffect(() => {
-    db.getUserPreferences().then((p) => {
-      setPrefs(p);
-      setEquipmentDraft(p.availableEquipment);
-    });
+  const loadEquipment = useCallback(() => {
+    db.getUserPreferences().then(setPrefs);
+    db.getActiveExercises().then((exercises) => setLibraryTags(libraryEquipment(exercises)));
   }, []);
+  useEffect(loadEquipment, [loadEquipment]);
 
-  const saveEquipment = useCallback(async () => {
+  const saveEquipment = useCallback(async (availableEquipment: string[]) => {
     if (!prefs) return;
-    const updated = { ...prefs, availableEquipment: equipmentDraft };
-    await db.saveUserPreferences(updated);
+    const updated = { ...prefs, availableEquipment };
     setPrefs(updated);
-  }, [prefs, equipmentDraft]);
+    await db.saveUserPreferences(updated);
+  }, [prefs]);
 
   const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const result = await importData(file);
     setImportMessage({ success: result.success, text: result.message });
+    if (result.success) loadEquipment();
     if (fileRef.current) fileRef.current.value = "";
     setTimeout(() => setImportMessage(null), 5000);
   };
@@ -81,16 +83,11 @@ export function SettingsPage() {
         </CardHeader>
         <CardContent className="space-y-3">
           <p className="text-xs text-muted-foreground">
-            Describe what equipment you have. AI features will only suggest exercises you can do.
+            Select what you have. Generated workouts only use this equipment.
           </p>
-          <textarea
-            placeholder="e.g. Two 20kg dumbbells, pull-up bar, resistance bands, yoga mat"
-            value={equipmentDraft}
-            onChange={(e) => setEquipmentDraft(e.target.value)}
-            onBlur={saveEquipment}
-            className="w-full rounded-md border bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-            rows={3}
-          />
+          {prefs && (
+            <EquipmentPicker value={prefs.availableEquipment} options={libraryTags} onChange={saveEquipment} />
+          )}
         </CardContent>
       </Card>
 

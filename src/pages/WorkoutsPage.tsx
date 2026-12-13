@@ -69,7 +69,7 @@ export function WorkoutsPage() {
       const result = await gemini.generateWorkout({
         prompt: aiPrompt.trim(),
         availableExercises,
-        availableEquipment: prefs.availableEquipment || undefined,
+        availableEquipment: prefs.availableEquipment,
       });
 
       const resolvedExercises: { exerciseId: number; sets: number; targetReps: number; targetWeight: number | null; targetUnit: TargetUnit }[] = [];

@@ -50,7 +50,8 @@ _Avoid_: unit (the unit belongs to a Workout Exercise or Set; the load type belo
 A resistance band's strength on a scale of 5: Extra light, Light, Medium, Heavy, Extra heavy. Stored as 1-5 in the weight field of Workout Exercises and Sets with unit "band". Band progression moves one level up after hitting the target twice, then adds reps at Extra heavy.
 
 **Equipment**:
-Free-text tags on an Exercise describing what's needed to perform it (e.g. "dumbbell", "bench"). Also stored as a user preference (available equipment) to steer AI-assisted exercise selection.
+Tags on an Exercise naming what's needed to perform it: short, lowercase, singular nouns ("dumbbell", "resistance band", "bench"). An empty list means no equipment is needed; an Exercise whose equipment was never set is *untagged* (older data), and counts as doable with anything. **Available equipment** is the user's own list of tags, picked in Settings from the tags the library already uses or added freely. An Exercise is doable when every tag it needs is available.
+_Avoid_: free-text equipment (before DB v6 available equipment was a sentence; it is now split into tags)
 
 ### Training
 

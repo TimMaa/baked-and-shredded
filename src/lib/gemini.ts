@@ -2,6 +2,7 @@ import { GoogleGenAI } from "@google/genai";
 import { ALL_MUSCLE_GROUPS, normalizeMuscleRatings } from "@/lib/muscleGroups";
 import type { LoadType, MuscleRatings, TargetUnit } from "@/types";
 import { LOAD_TYPES, loadTypeFromName } from "@/lib/load";
+import { normalizeEquipment } from "@/lib/equipment";
 
 const API_KEY = import.meta.env.VITE_GEMINI_API_KEY as string;
 
@@ -64,8 +65,16 @@ const EXERCISE_FIELDS = {
   focusAreas: FOCUS_AREAS_SCHEMA,
   unilateral: { type: "boolean" },
   loadType: { type: "string", enum: LOAD_TYPES },
+  equipment: { type: "array", items: { type: "string" } },
 };
-const EXERCISE_REQUIRED = ["description", "tip", "focusAreas", "unilateral", "loadType"];
+const EXERCISE_REQUIRED = ["description", "tip", "focusAreas", "unilateral", "loadType", "equipment"];
+
+/** Equipment wording shared by every call, so tags stay comparable with the user's available equipment. */
+function equipmentInstruction(knownTags: string[] = []): string {
+  return `Set "equipment" to the equipment needed, as short lowercase singular nouns (e.g. "dumbbell", "kettlebell", "resistance band", "bench", "pull-up bar", "jump rope"), or [] if none is needed.${
+    knownTags.length ? ` Reuse these existing tags where they fit: ${knownTags.join(", ")}.` : ""
+  }`;
+}
 const LOAD_TYPE_INSTRUCTION =
   'Set "loadType" to "weighted" (external load like dumbbells, kettlebells, barbells), "bodyweight" (no added load, progressed by reps), "band" (resistance band) or "timed" (held or done for a duration, e.g. plank, rope skipping).';
 
@@ -85,9 +94,11 @@ export interface ExerciseClassification {
   focusAreas: MuscleRatings;
   unilateral: boolean;
   loadType: LoadType;
+  /** Normalised tags; [] = none needed. */
+  equipment: string[];
 }
 
-export async function classifyExercise(name: string): Promise<ExerciseClassification> {
+export async function classifyExercise(name: string, knownTags: string[] = []): Promise<ExerciseClassification> {
   const muscleList = ALL_MUSCLE_GROUPS.join(", ");
   const parsed = await askJson(
     `You are a strength and conditioning expert. Describe the exercise "${name}":
@@ -95,7 +106,8 @@ export async function classifyExercise(name: string): Promise<ExerciseClassifica
 - tip: one practical execution tip for correct form
 - focusAreas: rate each of these muscle groups 0-5 (0=not involved, 5=primary mover): ${muscleList}. The total should not exceed 25. Be accurate about primary movers vs stabilizers.
 ${UNILATERAL_INSTRUCTION}
-${LOAD_TYPE_INSTRUCTION}`,
+${LOAD_TYPE_INSTRUCTION}
+${equipmentInstruction(knownTags)}`,
     { type: "object", properties: EXERCISE_FIELDS, required: EXERCISE_REQUIRED },
   );
   return parseExercise(parsed, name);
@@ -109,6 +121,7 @@ function parseExercise(parsed: any, name: string): ExerciseClassification {
     focusAreas: normalizeMuscleRatings(parsed?.focusAreas),
     unilateral: parsed?.unilateral === true,
     loadType: parseLoadType(parsed?.loadType, name),
+    equipment: normalizeEquipment(parsed?.equipment),
   };
 }
 
@@ -122,11 +135,13 @@ export interface BulkAnalysisResult {
     focusAreas: MuscleRatings;
     unilateral: boolean;
     loadType: LoadType;
+    equipment: string[];
   }[];
 }
 
 export async function reanalyzeExercises(
-  exercises: { id: number; name: string }[]
+  exercises: { id: number; name: string }[],
+  knownTags: string[] = [],
 ): Promise<BulkAnalysisResult> {
   const muscleList = ALL_MUSCLE_GROUPS.join(", ");
   const parsed = await askJson(
@@ -138,6 +153,7 @@ ${exercises.map((e) => `- "${e.name}"`).join("\n")}
 focusAreas: rate each of these 0-5 (0=not involved, 5=primary mover): ${muscleList}. Total per exercise should not exceed 25.
 ${UNILATERAL_INSTRUCTION}
 ${LOAD_TYPE_INSTRUCTION}
+${equipmentInstruction(knownTags)}
 Use the EXACT exercise names as given above.`,
     {
       type: "object",
@@ -203,7 +219,7 @@ export interface GeneratedWorkoutExercise {
     description: string;
     tip: string;
     focusAreas: MuscleRatings;
-    equipment: string[] | null;
+    equipment: string[];
     unilateral: boolean;
     loadType: LoadType;
   };
@@ -229,7 +245,8 @@ interface BuilderInput {
     recentWeightKg?: number | null;
     bestWeightKg?: number | null;
   }[];
-  availableEquipment?: string;
+  /** The user's available equipment tags. */
+  availableEquipment?: string[];
 }
 
 const GENERATED_WORKOUT_SCHEMA = {
@@ -248,7 +265,6 @@ const GENERATED_WORKOUT_SCHEMA = {
             properties: {
               name: { type: "string" },
               ...EXERCISE_FIELDS,
-              equipment: { type: ["array", "null"], items: { type: "string" } },
             },
             required: ["name", ...EXERCISE_REQUIRED],
           },
@@ -277,8 +293,8 @@ ${input.availableExercises.map((e) => {
 }).join("\n")}`
     : "The user has no exercises yet — create all exercises fresh using newExercise.";
 
-  const equipmentSection = input.availableEquipment
-    ? `\nThe user has this equipment available: "${input.availableEquipment}"
+  const equipmentSection = input.availableEquipment?.length
+    ? `\nThe user has this equipment available: ${input.availableEquipment.join(", ")}
 ONLY suggest exercises that can be performed with this equipment or bodyweight. Do not suggest exercises requiring equipment the user doesn't have.`
     : "";
 
@@ -293,7 +309,7 @@ Rules:
 - Use "existingId" when a suitable exercise is already in the library
 - Use "newExercise" to introduce exercises not in the library that fit the workout
 - For newExercise.focusAreas: include ALL these muscle groups rated 0-5: ${muscleList}
-- For newExercise.equipment: list required equipment as short strings (e.g. ["dumbbell", "bench"]), or null for bodyweight-only
+- For newExercise.equipment: ${equipmentInstruction(input.availableEquipment).replace('Set "equipment" to ', "")}
 - For newExercise.unilateral: true if the exercise works one side/limb at a time (e.g. single-arm row, single-leg RDL), false otherwise
 - For newExercise.loadType: ${LOAD_TYPE_INSTRUCTION.replace('Set "loadType" to ', "")}
 - targetUnit: "s" for timed exercises, "band" for resistance band exercises, "kg" for weighted and bodyweight exercises
@@ -335,7 +351,6 @@ Rules:
           newExercise: {
             name,
             ...parseExercise(e.newExercise, name),
-            equipment: Array.isArray(e.newExercise.equipment) ? e.newExercise.equipment.map(String) : null,
           },
         };
       }

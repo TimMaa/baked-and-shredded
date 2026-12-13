@@ -4,6 +4,14 @@ What changed in each release of Baked & Shredded, written for the person using i
 
 ## [Unreleased]
 
+### Added
+- Exercises now have equipment. Set it in the exercise form, or tap "Tag equipment" in the Library to let AI fill it in for every exercise that has none yet. Cards show it ("dumbbell", "No equipment").
+- Adding or AI-filling an exercise fills in its equipment too, reusing the names your library already has.
+
+### Changed
+- Available equipment in Settings is now a set of chips: tap what you have, or add something new. Anything you had typed before is split into chips when you update.
+- This version changes how the app stores data, so back up in Settings before tapping Reload. Older backups still import.
+
 ## [1.6.1] - 2026-12-13
 
 ### Fixed

@@ -9,6 +9,8 @@ import { MuscleGroupCoverage } from "@/components/workouts/MuscleGroupCoverage";
 import { createDefaultMuscleRatings } from "@/lib/muscleGroups";
 import * as gemini from "@/lib/gemini";
 import { LOAD_TYPE_LABELS, loadTypeFromName } from "@/lib/load";
+import { libraryEquipment } from "@/lib/equipment";
+import { EquipmentPicker } from "@/components/workouts/EquipmentPicker";
 import type { Exercise, MuscleRatings, LoadType } from "@/types";
 import { Plus, Pencil, Trash2, Upload, Sparkles, RefreshCw, ListPlus, ChevronDown, Loader2 } from "lucide-react";
 
@@ -21,6 +23,8 @@ export function ExercisesPage() {
   const [muscleRatings, setMuscleRatings] = useState<MuscleRatings>(createDefaultMuscleRatings());
   const [unilateral, setUnilateral] = useState(false);
   const [loadType, setLoadType] = useState<LoadType>("bodyweight");
+  const [equipment, setEquipment] = useState<string[] | null>(null);
+  const [tagging, setTagging] = useState("");
   const [classifying, setClassifying] = useState(false);
   const [aiError, setAiError] = useState("");
   const [reanalyzing, setReanalyzing] = useState(false);
@@ -31,6 +35,9 @@ export function ExercisesPage() {
   const [batchProgress, setBatchProgress] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
+  const libraryTags = libraryEquipment(exercises);
+  const untagged = exercises.filter((e) => e.equipment == null);
+
   const handleQuickAdd = async () => {
     if (!name.trim()) return;
     setClassifying(true);
@@ -40,16 +47,18 @@ export function ExercisesPage() {
     let focusAreas = createDefaultMuscleRatings();
     let isUnilateral = false;
     let exLoadType = loadTypeFromName(name.trim());
+    let exEquipment: string[] | null = null;
 
     setAiError("");
     if (gemini.isConfigured()) {
       try {
-        const result = await gemini.classifyExercise(name.trim());
+        const result = await gemini.classifyExercise(name.trim(), libraryTags);
         desc = result.description;
         exTip = result.tip;
         focusAreas = result.focusAreas;
         isUnilateral = result.unilateral;
         exLoadType = result.loadType;
+        exEquipment = result.equipment;
       } catch (e) {
         setAiError(`${(e as Error).message} Added without AI details.`);
       }
@@ -60,7 +69,7 @@ export function ExercisesPage() {
       description: desc,
       tip: exTip,
       focusAreas,
-      equipment: null,
+      equipment: exEquipment,
       unilateral: isUnilateral,
       loadType: exLoadType,
     });
@@ -84,7 +93,8 @@ export function ExercisesPage() {
       if (gemini.isConfigured()) {
         try {
           const result = await gemini.reanalyzeExercises(
-            batch.map((n, idx) => ({ id: -(i + idx), name: n }))
+            batch.map((n, idx) => ({ id: -(i + idx), name: n })),
+            libraryTags,
           );
           // Every typed name is added, even one Gemini left out of its answer.
           for (const n of batch) {
@@ -94,7 +104,7 @@ export function ExercisesPage() {
               description: analyzed?.description || null,
               tip: analyzed?.tip || null,
               focusAreas: analyzed?.focusAreas ?? createDefaultMuscleRatings(),
-              equipment: null,
+              equipment: analyzed?.equipment ?? null,
               unilateral: analyzed?.unilateral ?? false,
               loadType: analyzed?.loadType ?? loadTypeFromName(n),
             });
@@ -131,6 +141,7 @@ export function ExercisesPage() {
     setMuscleRatings(createDefaultMuscleRatings());
     setUnilateral(false);
     setLoadType("bodyweight");
+    setEquipment(null);
     setEditingId(null);
     setShowAdvanced(false);
   };
@@ -147,6 +158,7 @@ export function ExercisesPage() {
         focusAreas: muscleRatings,
         unilateral,
         loadType,
+        equipment,
       });
     }
     resetForm();
@@ -160,6 +172,7 @@ export function ExercisesPage() {
     setMuscleRatings(ex.focusAreas);
     setUnilateral(ex.unilateral ?? false);
     setLoadType(ex.loadType);
+    setEquipment(ex.equipment);
     setShowAdvanced(true);
   };
 
@@ -168,12 +181,13 @@ export function ExercisesPage() {
     setClassifying(true);
     setAiError("");
     try {
-      const result = await gemini.classifyExercise(name.trim());
+      const result = await gemini.classifyExercise(name.trim(), libraryTags);
       setDescription(result.description);
       setTip(result.tip);
       setMuscleRatings(result.focusAreas);
       setUnilateral(result.unilateral);
       setLoadType(result.loadType);
+      setEquipment(result.equipment);
     } catch (e) {
       setAiError((e as Error).message);
     }
@@ -216,7 +230,7 @@ export function ExercisesPage() {
       for (let i = 0; i < exercises.length; i += BATCH_SIZE) {
         const batch = exercises.slice(i, i + BATCH_SIZE);
         setReanalyzeProgress(`Analyzing ${i + 1}–${Math.min(i + BATCH_SIZE, exercises.length)} of ${exercises.length}...`);
-        const result = await gemini.reanalyzeExercises(batch.map((e) => ({ id: e.id!, name: e.name })));
+        const result = await gemini.reanalyzeExercises(batch.map((e) => ({ id: e.id!, name: e.name })), libraryTags);
         for (const analyzed of result.exercises) {
           const match = batch.find((e) => e.name === analyzed.name);
           if (match) {
@@ -227,6 +241,7 @@ export function ExercisesPage() {
               focusAreas: analyzed.focusAreas,
               unilateral: analyzed.unilateral,
               loadType: analyzed.loadType,
+              equipment: analyzed.equipment,
             });
           }
         }
@@ -237,6 +252,28 @@ export function ExercisesPage() {
       setAiError(`${(e as Error).message} Exercises analysed so far were saved.`);
     }
     setReanalyzing(false);
+  };
+
+  /** Asks Gemini only for equipment of untagged Exercises and changes nothing else. */
+  const handleTagEquipment = async () => {
+    setAiError("");
+    const BATCH_SIZE = 10;
+    let tags = libraryTags;
+    try {
+      for (let i = 0; i < untagged.length; i += BATCH_SIZE) {
+        const batch = untagged.slice(i, i + BATCH_SIZE);
+        setTagging(`Tagging ${i + 1}–${Math.min(i + BATCH_SIZE, untagged.length)} of ${untagged.length}...`);
+        const result = await gemini.reanalyzeExercises(batch.map((e) => ({ id: e.id!, name: e.name })), tags);
+        for (const ex of batch) {
+          const analyzed = result.exercises.find((a) => a.name === ex.name);
+          if (analyzed) await update({ ...ex, equipment: analyzed.equipment });
+        }
+        tags = [...new Set([...tags, ...result.exercises.flatMap((a) => a.equipment)])];
+      }
+    } catch (e) {
+      setAiError(`${(e as Error).message} Exercises tagged so far were saved.`);
+    }
+    setTagging("");
   };
 
   if (loading) {
@@ -353,6 +390,20 @@ export function ExercisesPage() {
               Muscle Groups
             </button>
             {showAdvanced && <MuscleGroupSelector value={muscleRatings} onChange={setMuscleRatings} />}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-sm">
+                Equipment
+                <button
+                  type="button"
+                  onClick={() => setEquipment([])}
+                  className={`text-xs ${equipment?.length === 0 ? "font-medium text-primary" : "text-muted-foreground underline"}`}
+                >
+                  {equipment?.length === 0 ? "None needed" : "Set to none"}
+                </button>
+              </div>
+              {equipment === null && <p className="text-xs text-muted-foreground">Not tagged yet.</p>}
+              <EquipmentPicker value={equipment ?? []} options={libraryTags} onChange={setEquipment} />
+            </div>
             <label className="flex items-center justify-between gap-2 text-sm">
               Load
               <select
@@ -408,6 +459,13 @@ export function ExercisesPage() {
         </Button>
       )}
 
+      {gemini.isConfigured() && untagged.length > 0 && (
+        <Button variant="outline" className="w-full" onClick={handleTagEquipment} disabled={!!tagging} size="sm">
+          <Sparkles className="size-3.5" />
+          {tagging || `Tag equipment for ${untagged.length} exercise${untagged.length === 1 ? "" : "s"}`}
+        </Button>
+      )}
+
       <div className="space-y-3">
         {exercises.map((ex) => (
           <Card key={ex.id} size="sm">
@@ -427,6 +485,9 @@ export function ExercisesPage() {
                   {ex.tip && (
                     <p className="text-xs italic text-muted-foreground">Tip: {ex.tip}</p>
                   )}
+                  <p className="text-xs text-muted-foreground">
+                    {ex.equipment == null ? "Equipment not tagged" : ex.equipment.length ? ex.equipment.join(" · ") : "No equipment"}
+                  </p>
                 </div>
                 <div className="flex gap-3">
                   <Button variant="ghost" size="icon" className="min-w-11 min-h-11" onClick={() => startEdit(ex)}>

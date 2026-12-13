@@ -50,12 +50,12 @@ src/
     ExercisesPage.tsx     Exercise CRUD, AI classification, batch add, CSV import, load type
     WorkoutsPage.tsx      Workout list, AI Workout Generation, manual create/delete
     WorkoutDetailPage.tsx Workout editor (/library/workout/:id): exercises, inline param editing, reorder
-    SettingsPage.tsx      Settings (/settings): theme, available equipment, backup/import, storage status, version
+    SettingsPage.tsx      Settings (/settings): theme, available equipment (EquipmentPicker), backup/import, storage status, version
 
   components/
     ui/                 shadcn components (generated, don't hand-edit)
     layout/             AppShell, BottomNav
-    workouts/           MuscleGroupSelector, MuscleGroupCoverage, ExerciseSelector, LoadInput (kg/s number or band level)
+    workouts/           MuscleGroupSelector, MuscleGroupCoverage, ExerciseSelector, LoadInput (kg/s number or band level), EquipmentPicker (tag chips + free add)
     sessions/           SessionStopwatch
 
   hooks/
@@ -77,6 +77,7 @@ src/
     recovery.ts         computeRecovery(): per-muscle fatigue from Sets + Activities (decay model, thresholds)
     recommendation.ts   rankWorkouts()/loadRankedWorkouts(): Workout Recommendation (ADR 0003)
     load.ts             Load type: formatLoad()/formatSet() (the one place loads become text), band levels, normalizeLoadData() for the v5 migration and import (ADR 0004)
+    equipment.ts        Equipment tags: normalizeEquipment() (lowercase singular, 'none' dropped), libraryEquipment(), canDoWith()
     gemini.ts           All Gemini calls via askJson() (see External APIs)
     dataTransfer.ts     Export/import all data as JSON
     utils.ts            cn() (clsx + tailwind-merge), local date helpers, calendarDaysAgo()
@@ -93,7 +94,7 @@ src/
 
 **Inline editing**: Workout exercise parameters (sets/reps/weight/unit) are editable in-place via pencil icon on WorkoutDetailPage.
 
-**Data model**: IndexedDB version 5, 8 stores — `exercises`, `workouts`, `workoutExercises` (indexes: byWorkout, byExercise), `sessions` (indexes: byWorkout, byStartedAt), `sessionSets` (indexes: bySession, byExercise), `activities` (index: byPerformedAt), `userPreferences` (available equipment), and `personalRecords` (never written, PRs are derived from Sets; delete at the next version bump).
+**Data model**: IndexedDB version 6, 7 stores — `exercises`, `workouts`, `workoutExercises` (indexes: byWorkout, byExercise), `sessions` (indexes: byWorkout, byStartedAt), `sessionSets` (indexes: bySession, byExercise), `activities` (index: byPerformedAt), and `userPreferences` (available equipment as tags). Exercise `equipment` is a tag list, `null` when untagged. v6 dropped the never-written `personalRecords` store; older backups that carry it still import.
 
 **Routing**: React Router DOM v7, classic `BrowserRouter` + `Routes` + `Route`. No data routers, no loaders, no code splitting.
 
@@ -133,7 +134,7 @@ OxLint (not ESLint). Config in `.oxlintrc.json`. No formatter, no pre-commit hoo
 
 ## Testing
 
-Vitest: IndexedDB logic (`db.test.ts`, `db.migration.test.ts`, `dataTransfer.test.ts`) and pure logic (`load`, `recovery`, `recommendation`, `utils`, progression in `hooks/usePreviousPerformance.test.ts`). Config in `vitest.config.ts`. This isn't a blanket "write tests" mandate, just infrastructure for testing IndexedDB logic against `fake-indexeddb` when a seam calls for it.
+Vitest: IndexedDB logic (`db.test.ts`, `db.migration.test.ts`, `dataTransfer.test.ts`) and pure logic (`load`, `equipment`, `recovery`, `recommendation`, `utils`, progression in `hooks/usePreviousPerformance.test.ts`). Config in `vitest.config.ts`. This isn't a blanket "write tests" mandate, just infrastructure for testing IndexedDB logic against `fake-indexeddb` when a seam calls for it.
 
 ## PWA
 
