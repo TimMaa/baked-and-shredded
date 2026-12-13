@@ -43,14 +43,14 @@ src/
 
   pages/                Route-level components
     HomePage.tsx          Today (/): Session Plan (read-only), active/last session, week strip, Muscle Recovery, log Activity, backup reminder
-    ExecutePage.tsx       Train (/train): edit and start the Session Plan, or a saved Workout (ranked), live session, auto-advance, exercise switch, stopwatch
+    ExecutePage.tsx       Train (/train): edit and start the Session Plan, or a saved Workout (ranked), live session, auto-advance, exercise switch, stopwatch, Rest
     HistoryPage.tsx       Progress (/progress): PRs from Sets, sessions with drill-down, workout and deviation analytics
     ExerciseDrilldownPage.tsx Progress for one Exercise (/progress/exercise/:id)
     LibraryPage.tsx       Library (/library): tabs for ExercisesPage and WorkoutsPage (not routes of their own)
     ExercisesPage.tsx     Exercise CRUD, AI classification, batch add, CSV import, load type
     WorkoutsPage.tsx      Workout list, AI Workout Generation, manual create/delete
     WorkoutDetailPage.tsx Workout editor (/library/workout/:id): exercises, inline param editing, reorder
-    SettingsPage.tsx      Settings (/settings): theme, available equipment (EquipmentPicker), backup/import, storage status, version
+    SettingsPage.tsx      Settings (/settings): theme, available equipment (EquipmentPicker), Session Plan (warm-up, rest, Anchors), backup/import, storage status, version
 
   components/
     ui/                 shadcn components (generated, don't hand-edit)
@@ -63,6 +63,7 @@ src/
     useWorkouts.ts      CRUD for workouts (enriched with exercise count, focus areas)
     useWorkoutDetail.ts Single workout: exercises, add/remove/reorder/inline-edit params
     useWorkoutSession.ts Session state machine: start, resume, auto-advance, end
+    useSessionAids.ts   Rest countdown after a Set (vibrates at zero) and screen wake lock during a Session
     usePreviousPerformance.ts "Last time" and progression hint from Exercise history
     useSessionPlan.ts   Today's Session Plan for Today and Train: draft, edits, Gemini reason, start as a Generated Workout
     useRecovery.ts      Muscle Recovery for Today (computeRecovery over stored data)
@@ -95,7 +96,7 @@ src/
 
 **Inline editing**: Workout exercise parameters (sets/reps/weight/unit) are editable in-place via pencil icon on WorkoutDetailPage.
 
-**Data model**: IndexedDB version 7, 7 stores — `exercises`, `workouts`, `workoutExercises` (indexes: byWorkout, byExercise), `sessions` (indexes: byWorkout, byStartedAt), `sessionSets` (indexes: bySession, byExercise), `activities` (index: byPerformedAt), and `userPreferences` (available equipment as tags). Exercise `equipment` is a tag list, `null` when untagged; Exercise `noSuggest` keeps it out of rotation. Workout `generatedAt` marks a Generated Workout: check Workouts only through `isTemplate()`/`isFrozen()` in `db.ts`, never `archivedAt` directly (ADR 0006). Session Plan settings (warm-up, Anchor pool, target time) live in `userPreferences`. v6 dropped the never-written `personalRecords` store; older backups that carry it still import.
+**Data model**: IndexedDB version 7, 7 stores — `exercises`, `workouts`, `workoutExercises` (indexes: byWorkout, byExercise), `sessions` (indexes: byWorkout, byStartedAt), `sessionSets` (indexes: bySession, byExercise), `activities` (index: byPerformedAt), and `userPreferences` (available equipment as tags). Exercise `equipment` is a tag list, `null` when untagged; Exercise `noSuggest` keeps it out of rotation. Workout `generatedAt` marks a Generated Workout: check Workouts only through `isTemplate()`/`isFrozen()` in `db.ts`, never `archivedAt` directly (ADR 0006). Session Plan settings (warm-up, Anchor pool, target time) and the rest time (`restTimerSeconds`) live in `userPreferences`. v6 dropped the never-written `personalRecords` store; older backups that carry it still import.
 
 **Routing**: React Router DOM v7, classic `BrowserRouter` + `Routes` + `Route`. No data routers, no loaders, no code splitting.
 

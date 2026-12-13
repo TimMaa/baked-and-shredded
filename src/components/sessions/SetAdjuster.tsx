@@ -30,7 +30,8 @@ function Stepper({ label, value, display, onChange, step, min = 0, max = Infinit
 }
 
 // kg steps like the progression suggestion: 1 kg below 20 kg, 2.5 kg from there.
-const kgStep = (w: number, d: 1 | -1) => (d === 1 ? (w >= 20 ? w + 2.5 : w + 1) : w > 20 ? w - 2.5 : w - 1);
+const kgStep = (w: number, d: 1 | -1) =>
+  Math.round((d === 1 ? (w >= 20 ? w + 2.5 : w + 1) : w > 20 ? w - 2.5 : w - 1) * 100) / 100; // no float drift on odd targets
 
 /** What was actually done, as ± steppers starting at the target. Saved in one tap. */
 export function SetAdjuster({ targetReps, targetWeight, lastWeight, targetUnit, loadType, onSave }: {

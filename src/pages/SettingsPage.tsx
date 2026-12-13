@@ -122,6 +122,16 @@ export function SettingsPage() {
               {exercises.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
             </select>
           </label>
+          <label className="flex items-center justify-between gap-3 text-sm">
+            Rest between Sets
+            <select
+              className="rounded-md border bg-background px-2 py-1.5 text-sm"
+              value={prefs?.restTimerSeconds ?? 90}
+              onChange={(e) => savePrefs({ restTimerSeconds: Number(e.target.value) })}
+            >
+              {[30, 45, 60, 90, 120, 180].map((s) => <option key={s} value={s}>{s < 60 ? `${s} s` : `${s / 60} min`}</option>)}
+            </select>
+          </label>
           <div className="space-y-2">
             <p className="text-sm">Anchors</p>
             <p className="text-xs text-muted-foreground">

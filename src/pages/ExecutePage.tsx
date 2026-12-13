@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useWorkoutSession } from "@/hooks/useWorkoutSession";
 import { usePreviousPerformance } from "@/hooks/usePreviousPerformance";
 import { useSessionPlan } from "@/hooks/useSessionPlan";
+import { useRestTimer, useWakeLock } from "@/hooks/useSessionAids";
 import { SessionPlanCard } from "@/components/sessions/SessionPlanCard";
 import { loadRankedWorkouts } from "@/lib/recommendation";
 import { Button } from "@/components/ui/button";
@@ -125,25 +126,33 @@ export function ExecutePage() {
     setStarting(false);
   };
 
-  const handleConfirmExpected = async () => {
-    await confirmExpected();
+  const rest = useRestTimer();
+  useWakeLock(!!sessionId); // the screen stays on during a Session
+
+  /** After logging a Set: close the panels and start resting, unless that was the last Set. */
+  const afterSet = () => {
     setShowDeviation(false);
     setShowExercisePicker(false);
+    if (completedSets.length + 1 < totalSetsPlanned) rest.start(sp.ctx?.data.prefs.restTimerSeconds ?? 90);
+  };
+
+  const handleConfirmExpected = async () => {
+    await confirmExpected();
+    afterSet();
   };
 
   /** From the adjuster: unchanged values count as done as planned, anything else is a Deviation (more or less). */
   const handleAdjusted = async (reps: number, weight: number | null) => {
-    if (reps === activeSet!.targetReps && weight === activeSet!.targetWeight) await confirmExpected();
+    // Timed Sets always save 1 rep; older ones may hold another targetReps
+    if ((activeSet!.targetUnit === "s" || reps === activeSet!.targetReps) && weight === activeSet!.targetWeight) await confirmExpected();
     else await recordDeviation(reps, weight);
-    setShowDeviation(false);
-    setShowExercisePicker(false);
+    afterSet();
   };
 
   const handleStopwatchComplete = async () => {
     const seconds = Math.round(stopwatchMs / 1000);
     await recordDeviation(1, seconds);
-    setShowDeviation(false);
-    setShowExercisePicker(false);
+    afterSet();
   };
 
   const handleEndSession = async () => {
@@ -268,6 +277,24 @@ export function ExecutePage() {
           style={{ width: `${progressPct}%` }}
         />
       </div>
+
+      {rest.remaining > 0 && (
+        <Card className="border-primary/40 bg-primary/5">
+          <CardContent className="flex items-center justify-between gap-2 py-3">
+            <div>
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">Rest</p>
+              <p className="text-3xl font-bold tabular-nums" role="timer" aria-live="off">
+                {Math.floor(rest.remaining / 60)}:{String(rest.remaining % 60).padStart(2, "0")}
+              </p>
+            </div>
+            <div className="flex gap-1.5">
+              <Button variant="outline" className="h-12" onClick={() => rest.add(-15)}>−15s</Button>
+              <Button variant="outline" className="h-12" onClick={() => rest.add(15)}>+15s</Button>
+              <Button variant="secondary" className="h-12" onClick={rest.skip}>Skip</Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {isComplete && (
         <Card className="border-success/50 bg-success/10">

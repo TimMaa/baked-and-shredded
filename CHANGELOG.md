@@ -4,6 +4,16 @@ What changed in each release of Baked & Shredded, written for the person using i
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-13
+
+### Added
+- A rest countdown starts after each set, with −15 s, +15 s and Skip; the phone vibrates when it's over. Set the rest time in Settings (Session Plan → Rest between Sets).
+- The screen stays on during a session.
+
+### Fixed
+- Adjusting an odd weight (e.g. 21.3 kg) up and back down no longer ends at 21.300000000000004 and counts as a change.
+- An unchanged timed set from an older workout no longer counts as adjusted.
+
 ## [1.9.0] - 2026-12-13
 
 ### Changed
@@ -135,7 +145,8 @@ Back up before updating: this version converts your data once (see Settings → 
 
 First versioned release.
 
-[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.8.3...v1.9.0
 [1.8.3]: https://github.com/TimMaa/baked-and-shredded/compare/v1.8.2...v1.8.3
 [1.8.2]: https://github.com/TimMaa/baked-and-shredded/compare/v1.8.1...v1.8.2

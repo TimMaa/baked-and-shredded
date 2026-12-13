@@ -80,6 +80,9 @@ A Set whose actual reps/weight exactly matched its target — logged with a sing
 A Set whose actual reps/weight was explicitly entered because it differed from the target (heavier, lighter, more reps, fewer reps, etc.). The UI says "Adjust" (± steppers starting at the target, or last time's weight when there is none); saving unchanged values logs an Expected Set. The live Session lists a Deviation by what was done, Expected ones as "as planned".
 _Avoid_: miss, failure (a Deviation can be exceeding the target, not just falling short)
 
+**Rest**:
+The countdown between Sets during a Session. It starts by itself after each logged Set except the last, at the rest time from Settings (90 s by default), and can be lengthened, shortened or skipped. It vibrates at zero and isn't stored. While a Session is active the screen stays on.
+
 **Completion Rate**:
 Of a Session's planned sets, the percentage actually logged (`setsCompleted / totalSetsPlanned`). Measures how much of the plan you did.
 
