@@ -142,6 +142,11 @@ describe("readiness", () => {
     const h = [session(1, 20, [2]), session(2, 15, [2]), session(3, 10, [2]), ...marked([session(4, 5, [2])], "rough")];
     expect(plateau(planContext(data(h)), 2)).toBeNull(); // only 3 counted Sessions
   });
+
+  it("an Exercise done only on rough days keeps its last targets", () => {
+    const only = marked([session(1, 10, [2]), session(2, 8, [2])], "rough");
+    expect(planItem(planContext(data(only)), exercises[1], "anchor")).toMatchObject({ sets: 3, targetReps: 10, targetWeight: 10 });
+  });
 });
 
 it("time per Set is the median over recent Sessions, 95 s without history", () => {

@@ -4,6 +4,9 @@ What changed in each release of Baked & Shredded, written for the person using i
 
 ## [Unreleased]
 
+### Fixed
+- An exercise you've only done on rough days keeps its last weight and reps in the plan, instead of starting over at the defaults.
+
 ## [1.11.0] - 2026-12-13
 
 ### Added

@@ -145,10 +145,10 @@ export function secondsPerSet(completed: Session[], sets: SessionSet[] = []): nu
 }
 
 /** Past Performances of an Exercise in its current unit (a Set's unit is fixed when logged, ADR 0004). */
-function performances(ctx: PlanContext, exercise: Exercise): Performance[] {
+function performances(ctx: PlanContext, exercise: Exercise, withRough = false): Performance[] {
   const unit = unitForLoadType(exercise.loadType);
   return (ctx.history.get(exercise.id!) ?? [])
-    .filter((p) => p.readiness !== "rough")
+    .filter((p) => withRough || p.readiness !== "rough")
     .map((p) => ({
       ...p,
       // Bodyweight Sets from before v1.4.0 carry body mass (ADR 0004): read them as unloaded, like everywhere else.
@@ -169,14 +169,17 @@ function performances(ctx: PlanContext, exercise: Exercise): Performance[] {
  */
 export function planItem(ctx: PlanContext, exercise: Exercise, role: PlanRole, readiness: Readiness = "normal"): PlanItem {
   const unit = unitForLoadType(exercise.loadType);
-  const perfs = performances(ctx, exercise);
+  const counted = performances(ctx, exercise);
+  // Done only on rough days: keep those targets (held, no progression) rather than falling back to defaults.
+  const onlyRough = counted.length === 0;
+  const perfs = onlyRough ? performances(ctx, exercise, true) : counted;
   const last = perfs[0]?.sets.at(-1);
   // A fresh day's extra Set doesn't carry over.
   const usual = perfs.find((p) => p.readiness !== "fresh") ?? perfs[0];
   let sets = usual ? Math.min(usual.sets.length, MAX_SETS) : 3;
   let reps = last ? last.targetReps : unit === "s" ? 1 : 10;
   let weight = last ? last.targetWeight : unit === "s" ? 30 : unit === "band" ? DEFAULT_BAND_LEVEL : null;
-  if (last && readiness !== "rough") {
+  if (last && readiness !== "rough" && !onlyRough) {
     const recent = perfs.slice(0, 5).map((p) => ({
       sessionDate: p.date,
       sets: p.sets.map((s) => ({ setNumber: s.setNumber, actualReps: s.actualReps, actualWeight: s.actualWeight })),
