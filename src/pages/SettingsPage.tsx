@@ -20,8 +20,13 @@ export function SettingsPage() {
     navigator.storage?.persisted?.().then(setPersisted);
   }, []);
 
+  const [backupNote, setBackupNote] = useState<string | null>(null);
+
   const handleExport = async () => {
-    if (await exportAllData()) setLastBackup(getLastBackupAt());
+    const result = await exportAllData();
+    if (result === "cancelled") return;
+    setLastBackup(getLastBackupAt());
+    setBackupNote(result === "downloaded" ? "Saved to Downloads." : null);
   };
 
   useEffect(() => {
@@ -99,6 +104,7 @@ export function SettingsPage() {
               <span className="text-sm">Back up data</span>
               <p className="text-xs text-muted-foreground">
                 Last backup: {lastBackup ? lastBackup.toLocaleDateString() : "never"}
+                {backupNote && ` · ${backupNote}`}
               </p>
             </div>
             <Button variant="outline" size="sm" onClick={handleExport}>
@@ -114,7 +120,7 @@ export function SettingsPage() {
             <input
               ref={fileRef}
               type="file"
-              accept=".json"
+              accept=".json,.txt,application/json,text/plain"
               onChange={handleImport}
               className="hidden"
             />

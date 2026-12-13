@@ -99,7 +99,7 @@ export function HomePage() {
   const showBackupReminder = !!lastSession && (backupDaysAgo === null || backupDaysAgo >= BACKUP_REMINDER_DAYS);
 
   const handleBackup = async () => {
-    if (await exportAllData()) setLastBackup(getLastBackupAt());
+    if ((await exportAllData()) !== "cancelled") setLastBackup(getLastBackupAt());
   };
 
   const handleLogActivity = async () => {

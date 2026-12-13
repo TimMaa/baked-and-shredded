@@ -4,6 +4,12 @@ What changed in each release of Baked & Shredded, written for the person using i
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-13
+
+### Fixed
+- Back up now opens the share sheet on Android, so the backup can be saved to Google Drive. Before, it silently downloaded the file. The shared backup is a .txt file, and Import accepts both .txt and .json backups.
+- When a backup has to be downloaded instead, Settings says "Saved to Downloads".
+
 ## [1.1.0] - 2026-12-13
 
 ### Added
@@ -19,6 +25,7 @@ What changed in each release of Baked & Shredded, written for the person using i
 
 First versioned release.
 
-[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/TimMaa/baked-and-shredded/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/TimMaa/baked-and-shredded/releases/tag/v1.0.0

@@ -35,8 +35,10 @@ export function getLastBackupAt(): Date | null {
   return v ? new Date(v) : null;
 }
 
-/** Exports all data. On phones, opens the share sheet (e.g. save to Google Drive); otherwise downloads. Returns false if the user cancelled. */
-export async function exportAllData(): Promise<boolean> {
+export type BackupResult = "shared" | "downloaded" | "cancelled";
+
+/** Exports all data. On phones, opens the share sheet (e.g. save to Google Drive); otherwise downloads. */
+export async function exportAllData(): Promise<BackupResult> {
   const db = await getDb();
   const payload: ExportData = {
     version: 2,
@@ -53,22 +55,25 @@ export async function exportAllData(): Promise<boolean> {
     },
   };
 
-  const name = `baked-and-shredded-export-${new Date().toISOString().slice(0, 10)}.json`;
-  const file = new File([JSON.stringify(payload, null, 2)], name, { type: "application/json" });
+  const json = JSON.stringify(payload, null, 2);
+  const stem = `baked-and-shredded-export-${new Date().toISOString().slice(0, 10)}`;
+  // Chrome's share sheet rejects .json / application/json (not on its Web Share allowlist),
+  // so the shared copy is the same JSON as .txt. Import accepts both.
+  const shareFile = new File([json], `${stem}.txt`, { type: "text/plain" });
 
-  if (navigator.canShare?.({ files: [file] })) {
+  let result: BackupResult = "downloaded";
+  if (navigator.canShare?.({ files: [shareFile] })) {
     try {
-      await navigator.share({ files: [file], title: "Baked & Shredded backup" });
+      await navigator.share({ files: [shareFile], title: "Baked & Shredded backup" });
+      result = "shared";
     } catch (e) {
-      if (e instanceof DOMException && e.name === "AbortError") return false;
-      download(file);
+      if (e instanceof DOMException && e.name === "AbortError") return "cancelled";
     }
-  } else {
-    download(file);
   }
+  if (result === "downloaded") download(new File([json], `${stem}.json`, { type: "application/json" }));
 
   localStorage.setItem(LAST_BACKUP_KEY, payload.exportedAt);
-  return true;
+  return result;
 }
 
 function download(file: File) {

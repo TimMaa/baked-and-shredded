@@ -146,7 +146,7 @@ Cloudflare Pages builds and deploys automatically on every push to `main` (Git i
 
 ## Data export/import
 
-`src/lib/dataTransfer.ts`: `exportAllData()` dumps all stores to JSON. On phones it opens the share sheet (e.g. save to Google Drive), otherwise it downloads, and it records the last-backup time in `localStorage` (Today reminds after 14 days). `importData()` is an exact restore: `parseExport()` validates the whole file before one transaction clears and rewrites every store, aborting on any error. Never await non-IndexedDB work inside that transaction, because it auto-commits. `main.tsx` requests persistent storage (`navigator.storage.persist()`); Settings shows whether it was granted. Migration from old SQLite app via `scripts/export-sqlite.mjs`.
+`src/lib/dataTransfer.ts`: `exportAllData()` dumps all stores to JSON. On phones it opens the share sheet as a `.txt` file (Chrome's Web Share allowlist rejects `.json`), otherwise it downloads `.json`, and it records the last-backup time in `localStorage` (Today reminds after 14 days). `importData()` is an exact restore: `parseExport()` validates the whole file before one transaction clears and rewrites every store, aborting on any error. Never await non-IndexedDB work inside that transaction, because it auto-commits. `main.tsx` requests persistent storage (`navigator.storage.persist()`); Settings shows whether it was granted. Migration from old SQLite app via `scripts/export-sqlite.mjs`.
 
 ## Agent skills
 
