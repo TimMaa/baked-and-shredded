@@ -4,6 +4,12 @@ What changed in each release of Baked & Shredded, written for the person using i
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-13
+
+### Changed
+- "Record Deviation" is now "Adjust": − and + buttons for reps and weight, band or time, starting at the target (or last time's weight), saved with one tap. Saving without changes counts as done as planned.
+- The recent sets during a session show what you did ("16 reps @ 8.5 kg") instead of "deviation".
+
 ## [1.8.3] - 2026-12-13
 
 ### Fixed
@@ -129,7 +135,8 @@ Back up before updating: this version converts your data once (see Settings → 
 
 First versioned release.
 
-[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.8.3...HEAD
+[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.8.3...v1.9.0
 [1.8.3]: https://github.com/TimMaa/baked-and-shredded/compare/v1.8.2...v1.8.3
 [1.8.2]: https://github.com/TimMaa/baked-and-shredded/compare/v1.8.1...v1.8.2
 [1.8.1]: https://github.com/TimMaa/baked-and-shredded/compare/v1.8.0...v1.8.1

@@ -7,7 +7,6 @@ import { SessionPlanCard } from "@/components/sessions/SessionPlanCard";
 import { loadRankedWorkouts } from "@/lib/recommendation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
@@ -21,9 +20,9 @@ import { SessionStopwatch, formatStopwatchTime } from "@/components/sessions/Ses
 import * as db from "@/lib/db";
 import { calendarDaysAgo } from "@/lib/utils";
 import { formatLoad, formatSet } from "@/lib/load";
-import { LoadInput } from "@/components/workouts/LoadInput";
+import { SetAdjuster } from "@/components/sessions/SetAdjuster";
 import type { Workout, WorkoutExercise, Exercise, LoadType } from "@/types";
-import { Play, Square, Check, AlertTriangle, BarChart3, Shuffle, Sparkles, TrendingUp, Lightbulb, ChevronDown, ChevronUp } from "lucide-react";
+import { Play, Square, Check, SlidersHorizontal, BarChart3, Shuffle, Sparkles, TrendingUp, Lightbulb, ChevronDown, ChevronUp } from "lucide-react";
 
 interface WorkoutOption extends Workout {
   exercises: (WorkoutExercise & { exerciseName: string; exerciseTip: string | null; unilateral: boolean; loadType: LoadType })[];
@@ -36,8 +35,6 @@ export function ExecutePage() {
   const [selectedWorkoutId, setSelectedWorkoutId] = useState<number | null>(null);
   const [loadingWorkouts, setLoadingWorkouts] = useState(true);
   const [showDeviation, setShowDeviation] = useState(false);
-  const [deviationReps, setDeviationReps] = useState("");
-  const [deviationWeight, setDeviationWeight] = useState("");
   const [showEndConfirm, setShowEndConfirm] = useState(false);
   const [showExercisePicker, setShowExercisePicker] = useState(false);
   const [showSaved, setShowSaved] = useState(false);
@@ -134,14 +131,12 @@ export function ExecutePage() {
     setShowExercisePicker(false);
   };
 
-  const handleDeviation = async () => {
-    const reps = Number(deviationReps) || activeSet!.targetReps;
-    const weight = deviationWeight ? Number(deviationWeight) : activeSet!.targetWeight;
-    await recordDeviation(reps, weight);
+  /** From the adjuster: unchanged values count as done as planned, anything else is a Deviation (more or less). */
+  const handleAdjusted = async (reps: number, weight: number | null) => {
+    if (reps === activeSet!.targetReps && weight === activeSet!.targetWeight) await confirmExpected();
+    else await recordDeviation(reps, weight);
     setShowDeviation(false);
     setShowExercisePicker(false);
-    setDeviationReps("");
-    setDeviationWeight("");
   };
 
   const handleStopwatchComplete = async () => {
@@ -354,41 +349,22 @@ export function ExecutePage() {
             <Button
               variant="outline"
               className="w-full h-14 text-lg"
+              aria-expanded={showDeviation}
               onClick={() => setShowDeviation(!showDeviation)}
             >
-              <AlertTriangle className="size-5" /> Record Deviation
+              <SlidersHorizontal className="size-5" /> Adjust
             </Button>
 
             {showDeviation && (
-              <div className="space-y-2 rounded-md border p-3">
-                {activeSet.targetUnit !== "s" && (
-                  <div>
-                    <label className="text-xs text-muted-foreground">Actual Reps</label>
-                    <Input
-                      type="number"
-                      placeholder={String(activeSet.targetReps)}
-                      value={deviationReps}
-                      onChange={(e) => setDeviationReps(e.target.value)}
-                    />
-                  </div>
-                )}
-                {activeSet.loadType !== "bodyweight" && (
-                  <div>
-                    <label className="text-xs text-muted-foreground">
-                      Actual {activeSet.targetUnit === "s" ? "Time (s)" : activeSet.targetUnit === "band" ? "Band" : "Weight (kg)"}
-                    </label>
-                    <LoadInput
-                      unit={activeSet.targetUnit}
-                      placeholder={activeSet.targetWeight != null ? String(activeSet.targetWeight) : ""}
-                      value={deviationWeight}
-                      onChange={setDeviationWeight}
-                    />
-                  </div>
-                )}
-                <Button onClick={handleDeviation} className="w-full h-14 text-lg">
-                  Save Deviation
-                </Button>
-              </div>
+              <SetAdjuster
+                key={`${activeSet.workoutExerciseId}-${activeSet.setNumber}`}
+                targetReps={activeSet.targetReps}
+                targetWeight={activeSet.targetWeight}
+                lastWeight={previous?.sets.map((s) => s.actualWeight).filter((w) => w != null && w > 0).at(-1)}
+                targetUnit={activeSet.targetUnit}
+                loadType={activeSet.loadType}
+                onSave={handleAdjusted}
+              />
             )}
 
             {/* Switch exercise — only show if there are other exercises to pick */}
@@ -448,7 +424,7 @@ export function ExecutePage() {
             >
               <span>{s.exerciseName} — Set {s.setNumber}</span>
               <Badge variant={s.status === "expected" ? "secondary" : "outline"}>
-                {s.status}
+                {s.status === "expected" ? "as planned" : `${formatSet(s.targetUnit, s.actualReps, s.actualWeight, sp.exercise(s.exerciseId)?.loadType)}`}
               </Badge>
             </div>
           ))}

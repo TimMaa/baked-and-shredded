@@ -56,7 +56,7 @@ src/
     ui/                 shadcn components (generated, don't hand-edit)
     layout/             AppShell, BottomNav
     workouts/           MuscleGroupSelector, MuscleGroupCoverage, ExerciseSelector, LoadInput (kg/s number or band level), EquipmentPicker (tag chips + free add)
-    sessions/           SessionStopwatch, SessionPlanCard (plan list, edits, first-use Anchor setup), AnchorPicker
+    sessions/           SessionStopwatch, SetAdjuster (± steppers for an adjusted Set), SessionPlanCard (plan list, edits, first-use Anchor setup), AnchorPicker
 
   hooks/
     useExercises.ts     CRUD for exercises

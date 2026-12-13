@@ -77,7 +77,7 @@ _Avoid_: rep (a Set is a group of reps, not one rep)
 A Set whose actual reps/weight exactly matched its target — logged with a single confirm action, no manual entry needed.
 
 **Deviation** (Set status):
-A Set whose actual reps/weight was explicitly entered because it differed from the target (heavier, lighter, more reps, fewer reps, etc.).
+A Set whose actual reps/weight was explicitly entered because it differed from the target (heavier, lighter, more reps, fewer reps, etc.). The UI says "Adjust" (± steppers starting at the target, or last time's weight when there is none); saving unchanged values logs an Expected Set. The live Session lists a Deviation by what was done, Expected ones as "as planned".
 _Avoid_: miss, failure (a Deviation can be exceeding the target, not just falling short)
 
 **Completion Rate**:
