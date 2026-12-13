@@ -4,6 +4,8 @@ What changed in each release of Baked & Shredded, written for the person using i
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-13
+
 ### Added
 - Exercises now have equipment. Set it in the exercise form, or tap "Tag equipment" in the Library to let AI fill it in for every exercise that has none yet. Cards show it ("dumbbell", "No equipment").
 - Adding or AI-filling an exercise fills in its equipment too, reusing the names your library already has.
@@ -94,7 +96,8 @@ Back up before updating: this version converts your data once (see Settings → 
 
 First versioned release.
 
-[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.6.1...HEAD
+[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.6.1...v1.7.0
 [1.6.1]: https://github.com/TimMaa/baked-and-shredded/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.4.0...v1.5.0
