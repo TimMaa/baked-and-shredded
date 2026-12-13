@@ -4,6 +4,15 @@ What changed in each release of Baked & Shredded, written for the person using i
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-13
+
+### Changed
+- Today's workout is now picked by how recovered the muscles it works are, and secondly by how long ago you did it. Activities like football count too. The reason names the muscles that are fresh or still recovering. With AI on, Gemini rewords it but no longer picks.
+- Train preselects the same recommendation and shows why, replacing the "What should I train?" button.
+
+### Fixed
+- Recovery adds up how much each muscle was worked, and how many sets, over the last days. A light exercise the day after a hard session no longer makes a tired muscle look fresh.
+
 ## [1.2.0] - 2026-12-13
 
 ### Changed
@@ -34,7 +43,8 @@ What changed in each release of Baked & Shredded, written for the person using i
 
 First versioned release.
 
-[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/TimMaa/baked-and-shredded/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.0.0...v1.1.0

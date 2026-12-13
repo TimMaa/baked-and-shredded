@@ -60,12 +60,15 @@ src/
     useWorkouts.ts      CRUD for workouts (enriched with exercise count, focus areas)
     useWorkoutDetail.ts Single workout: exercises, add/remove/reorder/inline-edit params
     useWorkoutSession.ts Session state machine: start, resume, auto-advance, end
+    useRecommendation.ts Today's Workout for Today and Train; Gemini rewords the reason (cached per session)
     useHistory.ts       Session history, workout analytics, exercise deviation analytics
     usePWA.ts           Install prompt, SW update detection, online/offline
 
   lib/
     db.ts               IndexedDB singleton via `idb`. All CRUD, getActiveSession(), getRecentPerformances() (Exercise history), soft-delete (archive) for Workouts/Exercises with history
     muscleGroups.ts     13 muscle groups, 25-point budget, rating utilities
+    recovery.ts         computeRecovery(): per-muscle fatigue from Sets + Activities (decay model, thresholds)
+    recommendation.ts   rankWorkouts()/loadRankedWorkouts(): Workout Recommendation (ADR 0003)
     dataTransfer.ts     Export/import all data as JSON
     utils.ts            cn() (clsx + tailwind-merge)
 

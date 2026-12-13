@@ -136,54 +136,42 @@ Use the EXACT exercise names as given above.`,
   };
 }
 
-// --- Feature 2: Workout Recommendation ---
+// --- Feature 2: Workout Recommendation explanation ---
+// The Workout is picked deterministically (lib/recommendation.ts); Gemini only explains the pick.
 
-export interface WorkoutRecommendation {
-  workoutId: number;
+export interface RecommendationContext {
+  workoutName: string;
+  /** Deterministic reason, used as the fallback and as a factual anchor. */
   reason: string;
-}
-
-interface RecommendationInput {
-  workouts: { id: number; name: string; muscleGroups: string[] }[];
+  targets: { muscle: string; status: string }[];
   recentSessions: { workoutName: string; daysAgo: number }[];
+  recentActivities: { name: string; daysAgo: number; durationMinutes: number }[];
 }
 
-export async function suggestNextWorkout(
-  input: RecommendationInput
-): Promise<WorkoutRecommendation> {
-  const client = getClient();
+const ago = (days: number) => (days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`);
 
+export async function explainRecommendation(ctx: RecommendationContext): Promise<string> {
+  const client = getClient();
   const interaction = await client.interactions.create({
     model: "gemini-3.1-flash-lite",
     input: [
       {
         type: "text",
-        text: `You are a fitness coach. Based on this user's workout data, recommend which workout they should do TODAY.
+        text: `You are a friendly strength coach. Today's workout has already been chosen: "${ctx.workoutName}". Explain in ONE short sentence (max 25 words) why it fits today. Don't suggest a different workout.
 
-Available workouts:
-${input.workouts.map((w) => `- ID ${w.id}: "${w.name}" (targets: ${w.muscleGroups.join(", ")})`).join("\n")}
+Facts:
+- Main muscles of this workout and their recovery: ${ctx.targets.map((t) => `${t.muscle} (${t.status})`).join(", ") || "unknown"}
+- Summary: ${ctx.reason}
+- Recent sessions: ${ctx.recentSessions.map((s) => `"${s.workoutName}" ${ago(s.daysAgo)}`).join("; ") || "none"}
+- Recent activities: ${ctx.recentActivities.map((a) => `${a.name} ${a.durationMinutes}min ${ago(a.daysAgo)}`).join("; ") || "none"}
 
-Recent training history (most recent first):
-${input.recentSessions.length > 0 ? input.recentSessions.map((s) => `- "${s.workoutName}" — ${s.daysAgo} day(s) ago`).join("\n") : "No recent sessions."}
-
-Consider recovery time (48-72h per muscle group), balanced training, and freshness.
-
-Return ONLY a JSON object (no markdown, no code fences):
-{
-  "workoutId": <id of recommended workout>,
-  "reason": "One sentence explaining why this is the best choice today"
-}`,
+Return only the sentence, no quotes or markdown.`,
       },
     ],
   });
-
   const text = (interaction.output_text ?? "").trim();
-  const jsonStr = text.replace(/^```(?:json)?\s*/, "").replace(/\s*```$/, "");
-  const parsed = JSON.parse(jsonStr);
-  return {
-    workoutId: parsed.workoutId,
-    reason: parsed.reason || "Recommended based on your training history.",
-  };
+  if (!text) throw new Error("Empty response from Gemini");
+  return text;
 }
 
 // --- Feature 3: Natural Language Workout Builder ---

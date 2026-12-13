@@ -75,10 +75,13 @@ _Avoid_: Session, workout (an Activity is deliberately unstructured)
 A per-muscle-group intensity rating (0-5, 0 = not involved, 5 = primary mover/heavily worked) capped at a 25-point total budget. Used on both Exercises (which muscles it targets) and Activities (which muscles it worked).
 _Avoid_: muscle groups (that's the set of possible keys; Focus Areas is the rated mapping)
 
+**Muscle Recovery**:
+Per muscle group, the remaining fatigue (load) from the last 7 days: every Set adds its Exercise's Focus Area rating, every Activity adds rating × duration / 30 min, and the total halves every 24 h. A muscle group is *fatigued* at a load of 8 or more, *recovering* from 3 to 8, and *fresh* below 3.
+
 ### AI coaching
 
 **Workout Recommendation**:
-An AI suggestion of which *existing* Workout to do today, reasoned from recovery time per muscle group and recent training history.
+Which *existing* Workout to do today, picked by calculation (see Muscle Recovery): mostly by how fresh the muscle groups it works are, partly by how long ago it was last done. Gemini, if configured, only rewords the reason; it never picks (ADR 0003). Shown on Today and preselected on Train.
 _Avoid_: Workout Generation (below) — a Recommendation picks among existing Workouts, it never creates one
 
 **Workout Generation**:

@@ -4,6 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDashboard } from "@/hooks/useDashboard";
+import { useRecommendation } from "@/hooks/useRecommendation";
 import { useRecovery, type MuscleRecovery } from "@/hooks/useRecovery";
 import { useActivities } from "@/hooks/useActivities";
 import { getMuscleGroupLabel, createDefaultMuscleRatings } from "@/lib/muscleGroups";
@@ -84,7 +85,8 @@ const BACKUP_REMINDER_DAYS = 14;
 
 export function HomePage() {
   const navigate = useNavigate();
-  const { activeSession, lastSession, weekDays, recommendation, loading } = useDashboard();
+  const { activeSession, lastSession, weekDays, loading } = useDashboard();
+  const recommendation = useRecommendation();
   const { recovery, loading: recoveryLoading } = useRecovery();
   const { create: createActivity, refresh: refreshActivities } = useActivities();
 
