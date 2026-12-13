@@ -25,7 +25,7 @@ The improvement plan lives in GitHub issue #8 (map) and its sub-issues. Pick the
 Each issue ships with its own docs, never batched:
 
 - `npm run build`, `npm run lint` and `npm run test` pass.
-- Checked in a real browser at phone width. AI changes are checked with one real Gemini call.
+- Checked in a real browser at phone width. AI changes are checked with one real Gemini call. For headless checks, drive Chrome over CDP with `Emulation.setDeviceMetricsOverride` (390×844, mobile); `--window-size` can't go below ~500 px. Steps that need a real device are listed under "Verified" as still pending.
 - `CONTEXT.md` has every new or changed domain term.
 - An ADR in `docs/adr/` for every decision that is hard to reverse, surprising without context, and a real trade-off.
 - This file's Architecture section still matches the code.
@@ -133,11 +133,13 @@ Environment variables use `VITE_*` prefix. Template in `.env.example`:
 VITE_GEMINI_API_KEY=your_gemini_api_key_here
 ```
 
+Vite inlines `VITE_*` values into the bundle. The Gemini key is acceptable there only because the whole site is behind Cloudflare Access (ADR 0002). Don't add other secrets.
+
 API client: `src/lib/gemini.ts` — Google Gemini AI (`gemini-3.1-flash-lite`) for workout analytics, recommendations, exercise classification. Uses `@google/genai` SDK.
 
 ## Deployment
 
-Cloudflare Pages static hosting. No Workers, no server-side logic.
+Cloudflare Pages static hosting. No Workers, no server-side logic. The production domain and every `*.pages.dev` deployment URL are behind Cloudflare Access, so only the user can load the app.
 
 The `deploy` script: type-check + build → wrangler pages deploy → cleanup old deployments (keep 2 most recent). Runs manually from local, no CI/CD.
 
