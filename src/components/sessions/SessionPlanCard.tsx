@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { ExerciseSelector } from "@/components/workouts/ExerciseSelector";
 import { AnchorPicker } from "@/components/sessions/AnchorPicker";
 import type { SessionPlanState } from "@/hooks/useSessionPlan";
+import { READINESS } from "@/types";
 import { fatiguedMuscles, planMinutes, MIN_POOL, MAX_POOL, TARGET_MINUTES, type PlanItem } from "@/lib/planner";
 import { formatSet } from "@/lib/load";
 import { getMuscleGroupLabel } from "@/lib/muscleGroups";
@@ -145,6 +146,27 @@ export function SessionPlanCard({ sp, editable, action }: { sp: SessionPlanState
             </div>
           )}
         </div>
+        {editable && (
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm">How do you feel?</span>
+            <div className="flex gap-1" role="radiogroup" aria-label="Readiness">
+              {READINESS.map((r) => (
+                <button
+                  key={r}
+                  role="radio"
+                  aria-checked={(plan.readiness ?? "normal") === r}
+                  onClick={() => sp.setReadiness(r)}
+                  className={cn(
+                    "rounded-full px-3 py-1.5 text-sm font-medium capitalize",
+                    (plan.readiness ?? "normal") === r ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+                  )}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <p className="text-sm text-muted-foreground">
           {sp.reason.loading ? <span className="inline-flex items-center gap-1"><Loader2 className="size-3 animate-spin" /> Thinking...</span> : sp.reason.text}
         </p>

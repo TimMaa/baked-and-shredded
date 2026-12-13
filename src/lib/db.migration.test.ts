@@ -88,3 +88,19 @@ it("v7 migration marks Workouts as not generated and Exercises as suggestible", 
   expect(await db.getExercise(1)).toMatchObject({ noSuggest: false });
   (await db.getDb()).close();
 });
+
+it("v8 migration gives older Sessions no readiness", async () => {
+  const v7 = await openDB(DB_NAME, 7, {
+    upgrade(db) {
+      for (const name of STORES.filter((s) => s !== "personalRecords")) db.createObjectStore(name, { keyPath: "id", autoIncrement: true });
+    },
+  });
+  await v7.add("sessions", { id: 1, workoutId: 1, totalSetsPlanned: 3, setsCompleted: 3, startedAt: "", completedAt: "", rpe: null, notes: null });
+  v7.close();
+
+  vi.resetModules();
+  const db = await import("./db");
+  const conn = await db.getDb();
+  expect(await conn.get("sessions", 1)).toMatchObject({ readiness: null, setsCompleted: 3 });
+  conn.close();
+});

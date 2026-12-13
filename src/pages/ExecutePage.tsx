@@ -43,7 +43,7 @@ export function ExecutePage() {
 
   const {
     sessionId, activeSet, completedSets,
-    totalSetsPlanned, startedAt, isComplete, isResuming, remainingExercises,
+    totalSetsPlanned, startedAt, readiness, isComplete, isResuming, remainingExercises,
     stopwatchMs, stopwatchRunning,
     startSession, confirmExpected, recordDeviation, selectNextSet, endSession,
     startStopwatch, pauseStopwatch, resetStopwatch,
@@ -53,12 +53,14 @@ export function ExecutePage() {
 
   const activeExerciseTip = activeSet ? sp.exercise(activeSet.exerciseId)?.tip ?? null : null;
 
-  const { previous, suggestion } = usePreviousPerformance(
+  const { previous, suggestion: progression } = usePreviousPerformance(
     activeSet?.exerciseId ?? null,
     activeSet?.targetReps ?? 0,
     activeSet?.targetWeight ?? null,
     activeSet?.targetUnit ?? "kg"
   );
+  // A rough day holds targets on purpose: no "Try" hint.
+  const suggestion = readiness === "rough" ? null : progression;
 
   const loadWorkouts = useCallback(async () => {
     const allWorkouts = await db.getAllWorkouts();
@@ -122,7 +124,7 @@ export function ExecutePage() {
   const handleStartPlan = async () => {
     setStarting(true);
     const started = await sp.start();
-    if (started) await startSession(started.workoutId, started.exercises);
+    if (started) await startSession(started.workoutId, started.exercises, started.readiness);
     setStarting(false);
   };
 
@@ -159,6 +161,7 @@ export function ExecutePage() {
     const discarded = completedSets.length === 0;
     await endSession();
     setShowEndConfirm(false);
+    rest.skip();
     if (discarded) sp.keepDraft();
     await sp.reload(); // the next plan counts this Session
     await loadWorkouts();

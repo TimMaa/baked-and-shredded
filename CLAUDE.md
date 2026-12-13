@@ -56,7 +56,7 @@ src/
     ui/                 shadcn components (generated, don't hand-edit)
     layout/             AppShell, BottomNav
     workouts/           MuscleGroupSelector, MuscleGroupCoverage, ExerciseSelector, LoadInput (kg/s number or band level), EquipmentPicker (tag chips + free add)
-    sessions/           SessionStopwatch, SetAdjuster (± steppers for an adjusted Set), SessionPlanCard (plan list, edits, first-use Anchor setup), AnchorPicker
+    sessions/           SessionStopwatch, SetAdjuster (± steppers for an adjusted Set), SessionPlanCard (plan list, edits, readiness check-in, first-use Anchor setup), AnchorPicker
 
   hooks/
     useExercises.ts     CRUD for exercises
@@ -96,7 +96,7 @@ src/
 
 **Inline editing**: Workout exercise parameters (sets/reps/weight/unit) are editable in-place via pencil icon on WorkoutDetailPage.
 
-**Data model**: IndexedDB version 7, 7 stores — `exercises`, `workouts`, `workoutExercises` (indexes: byWorkout, byExercise), `sessions` (indexes: byWorkout, byStartedAt), `sessionSets` (indexes: bySession, byExercise), `activities` (index: byPerformedAt), and `userPreferences` (available equipment as tags). Exercise `equipment` is a tag list, `null` when untagged; Exercise `noSuggest` keeps it out of rotation. Workout `generatedAt` marks a Generated Workout: check Workouts only through `isTemplate()`/`isFrozen()` in `db.ts`, never `archivedAt` directly (ADR 0006). Session Plan settings (warm-up, Anchor pool, target time) and the rest time (`restTimerSeconds`) live in `userPreferences`. v6 dropped the never-written `personalRecords` store; older backups that carry it still import.
+**Data model**: IndexedDB version 8, 7 stores — `exercises`, `workouts`, `workoutExercises` (indexes: byWorkout, byExercise), `sessions` (indexes: byWorkout, byStartedAt), `sessionSets` (indexes: bySession, byExercise), `activities` (index: byPerformedAt), and `userPreferences` (available equipment as tags). Exercise `equipment` is a tag list, `null` when untagged; Exercise `noSuggest` keeps it out of rotation. Session `readiness` (rough/normal/fresh, null for older Sessions and saved Workouts) shapes the plan (ADR 0006). Workout `generatedAt` marks a Generated Workout: check Workouts only through `isTemplate()`/`isFrozen()` in `db.ts`, never `archivedAt` directly (ADR 0006). Session Plan settings (warm-up, Anchor pool, target time) and the rest time (`restTimerSeconds`) live in `userPreferences`. v6 dropped the never-written `personalRecords` store; older backups that carry it still import.
 
 **Routing**: React Router DOM v7, classic `BrowserRouter` + `Routes` + `Route`. No data routers, no loaders, no code splitting.
 

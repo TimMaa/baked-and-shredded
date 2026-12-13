@@ -4,6 +4,14 @@ What changed in each release of Baked & Shredded, written for the person using i
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-13
+
+### Added
+- "How do you feel?" on Train before you start today's plan: Rough, Normal or Fresh. Rough makes the session shorter, with at most 2 sets per exercise and no weight or rep increases, and those sessions don't hold back your progression later. Fresh adds a set to each Anchor.
+
+### Fixed
+- The rest countdown no longer buzzes late when you come back to the app after it ran out, and it stops when you end the session.
+
 ## [1.10.0] - 2026-12-13
 
 ### Added
@@ -145,7 +153,8 @@ Back up before updating: this version converts your data once (see Settings → 
 
 First versioned release.
 
-[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.11.0...HEAD
+[1.11.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.8.3...v1.9.0
 [1.8.3]: https://github.com/TimMaa/baked-and-shredded/compare/v1.8.2...v1.8.3

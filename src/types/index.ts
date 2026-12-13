@@ -55,7 +55,12 @@ export interface Session {
   completedAt: string | null;
   rpe: number | null;
   notes: string | null;
+  /** How you felt before a planned Session; null for older Sessions and saved Workouts. */
+  readiness: Readiness | null;
 }
+
+export const READINESS = ["rough", "normal", "fresh"] as const;
+export type Readiness = (typeof READINESS)[number];
 
 export interface SessionSet {
   id?: number;

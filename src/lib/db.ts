@@ -7,6 +7,7 @@ import type {
   SessionSet,
   Activity,
   UserPreferences,
+  Readiness,
 } from "@/types";
 import { normalizeLoadData, planForLoadType } from "@/lib/load";
 import { normalizeEquipment, parseEquipmentText } from "@/lib/equipment";
@@ -47,7 +48,7 @@ interface BakedDB {
 }
 
 const DB_NAME = "baked-and-shredded";
-const DB_VERSION = 7;
+const DB_VERSION = 8;
 
 let dbPromise: Promise<IDBPDatabase<BakedDB>> | null = null;
 
@@ -168,6 +169,13 @@ export function getDb(): Promise<IDBPDatabase<BakedDB>> {
           }
           for (const e of await transaction.objectStore("exercises").getAll()) {
             if (e.noSuggest === undefined) await transaction.objectStore("exercises").put({ ...e, noSuggest: false });
+          }
+        }
+
+        if (oldVersion < 8) {
+          // Readiness check-in: older Sessions have none. Reads stay tolerant for older backups.
+          for (const s of await transaction.objectStore("sessions").getAll()) {
+            if (s.readiness === undefined) await transaction.objectStore("sessions").put({ ...s, readiness: null });
           }
         }
       },
@@ -376,7 +384,8 @@ export type CreateSessionResult =
 
 export async function createSession(
   workoutId: number,
-  totalSetsPlanned: number
+  totalSetsPlanned: number,
+  readiness: Readiness | null = null
 ): Promise<CreateSessionResult> {
   const activeSession = await getActiveSession();
   if (activeSession) {
@@ -390,6 +399,7 @@ export async function createSession(
     setsCompleted: 0,
     startedAt: new Date().toISOString(),
     completedAt: null,
+    readiness,
   } as Session)) as number;
   return { status: "created", sessionId };
 }

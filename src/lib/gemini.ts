@@ -179,6 +179,8 @@ export interface PlanContext {
   exercises: string[];
   /** Calculated reason, used as the fallback and as a factual anchor. */
   reason: string;
+  /** The readiness check-in: rough means a lighter session on purpose. */
+  readiness: string;
   targets: { muscle: string; status: string }[];
   recentSessions: { exercises: string[]; daysAgo: number }[];
   recentActivities: { name: string; daysAgo: number; durationMinutes: number }[];
@@ -195,6 +197,7 @@ export async function explainPlan(ctx: PlanContext): Promise<string> {
 Facts:
 - Muscles of the rotating exercises and their recovery: ${ctx.targets.map((t) => `${t.muscle} (${t.status})`).join(", ") || "unknown"}
 - Summary: ${ctx.reason}
+- How the user feels today: ${ctx.readiness}${ctx.readiness === "rough" ? " (so the session is lighter on purpose: fewer sets, no progression)" : ctx.readiness === "fresh" ? " (one extra set on the main lifts)" : ""}
 - Recent sessions: ${ctx.recentSessions.map((s) => `${s.exercises.join(", ")} ${ago(s.daysAgo)}`).join("; ") || "none"}
 - Recent activities: ${ctx.recentActivities.map((a) => `${a.name} ${a.durationMinutes}min ${ago(a.daysAgo)}`).join("; ") || "none"}`,
     { type: "object", properties: { sentence: { type: "string", maxLength: MAX_SENTENCE } }, required: ["sentence"] },

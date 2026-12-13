@@ -1,4 +1,4 @@
-import type { Activity, Exercise, Session, SessionSet, TargetUnit, UserPreferences } from "@/types";
+import type { Activity, Exercise, Readiness, Session, SessionSet, TargetUnit, UserPreferences } from "@/types";
 import { computeRecovery, statusForLoad, type MuscleRecovery, type RecoveryStatus } from "@/lib/recovery";
 import { computeProgression } from "@/lib/progression";
 import { DEFAULT_BAND_LEVEL, effectiveWeight, unitForLoadType } from "@/lib/load";
@@ -21,6 +21,8 @@ export interface PlanItem {
 export interface SessionPlan {
   items: PlanItem[];
   targetMinutes: number;
+  /** The check-in it was built for; missing (older drafts) means normal. */
+  readiness?: Readiness;
   /** Changed by hand since it was built: the reason then stays the calculated one (no Gemini rewording). */
   edited?: boolean;
 }
@@ -44,10 +46,16 @@ const SECONDS_SAMPLE = 10;
 const NO_REPEAT_SESSIONS = 2;
 const PLATEAU_SESSIONS = 3;
 const TARGET_SHARE = 0.15;
+/** A rough day: this share of the target time, at most this many Sets per Exercise, targets held. */
+const ROUGH_TIME = 0.7;
+const ROUGH_SETS = 2;
+const MAX_SETS = 5;
 const FRESHNESS: Record<RecoveryStatus, number> = { fresh: 1, recovering: 0.5, fatigued: 0 };
 
 interface Performance {
   sessionId: number;
+  /** Rough days are kept out of targets and plateaus (held back on purpose); fresh days out of the Set count. */
+  readiness: Readiness | null;
   date: string;
   sets: SessionSet[];
 }
@@ -72,6 +80,7 @@ export function planContext(data: PlanData): PlanContext {
     .filter((s) => s.completedAt)
     .sort((a, b) => b.completedAt!.localeCompare(a.completedAt!));
   const order = new Map(completed.map((s, i) => [s.id!, i]));
+  const readinessOf = new Map(completed.map((s) => [s.id!, s.readiness ?? null]));
 
   const history = new Map<number, Performance[]>();
   for (const set of data.sets) {
@@ -79,7 +88,7 @@ export function planContext(data: PlanData): PlanContext {
     if (i === undefined) continue;
     const perfs = history.get(set.exerciseId) ?? [];
     let perf = perfs.find((p) => p.sessionId === set.sessionId);
-    if (!perf) perfs.push((perf = { sessionId: set.sessionId, date: completed[i].completedAt!, sets: [] }));
+    if (!perf) perfs.push((perf = { sessionId: set.sessionId, readiness: readinessOf.get(set.sessionId), date: completed[i].completedAt!, sets: [] }));
     perf.sets.push(set);
     history.set(set.exerciseId, perfs);
   }
@@ -139,6 +148,7 @@ export function secondsPerSet(completed: Session[], sets: SessionSet[] = []): nu
 function performances(ctx: PlanContext, exercise: Exercise): Performance[] {
   const unit = unitForLoadType(exercise.loadType);
   return (ctx.history.get(exercise.id!) ?? [])
+    .filter((p) => p.readiness !== "rough")
     .map((p) => ({
       ...p,
       // Bodyweight Sets from before v1.4.0 carry body mass (ADR 0004): read them as unloaded, like everywhere else.
@@ -153,15 +163,20 @@ function performances(ctx: PlanContext, exercise: Exercise): Performance[] {
     .filter((p) => p.sets.length > 0);
 }
 
-/** Targets: the progression suggestion, otherwise the last logged targets, otherwise defaults by load type. */
-export function planItem(ctx: PlanContext, exercise: Exercise, role: PlanRole): PlanItem {
+/**
+ * Targets: the progression suggestion, otherwise the last logged targets, otherwise defaults by load type.
+ * Rough: at most 2 Sets and targets held. Fresh: one more Set on an Anchor.
+ */
+export function planItem(ctx: PlanContext, exercise: Exercise, role: PlanRole, readiness: Readiness = "normal"): PlanItem {
   const unit = unitForLoadType(exercise.loadType);
   const perfs = performances(ctx, exercise);
   const last = perfs[0]?.sets.at(-1);
-  let sets = perfs[0] ? Math.min(perfs[0].sets.length, 5) : 3;
+  // A fresh day's extra Set doesn't carry over.
+  const usual = perfs.find((p) => p.readiness !== "fresh") ?? perfs[0];
+  let sets = usual ? Math.min(usual.sets.length, MAX_SETS) : 3;
   let reps = last ? last.targetReps : unit === "s" ? 1 : 10;
   let weight = last ? last.targetWeight : unit === "s" ? 30 : unit === "band" ? DEFAULT_BAND_LEVEL : null;
-  if (last) {
+  if (last && readiness !== "rough") {
     const recent = perfs.slice(0, 5).map((p) => ({
       sessionDate: p.date,
       sets: p.sets.map((s) => ({ setNumber: s.setNumber, actualReps: s.actualReps, actualWeight: s.actualWeight })),
@@ -172,6 +187,8 @@ export function planItem(ctx: PlanContext, exercise: Exercise, role: PlanRole): 
       weight = suggestion.suggestedWeight;
     }
   }
+  if (readiness === "rough") sets = Math.min(sets, ROUGH_SETS);
+  if (readiness === "fresh" && role === "anchor") sets += 1;
   if (role === "warmup") sets = 1;
   return { exerciseId: exercise.id!, role, sets, targetReps: reps, targetWeight: effectiveWeight(exercise.loadType, unit, weight), targetUnit: unit };
 }
@@ -181,7 +198,7 @@ function lastDone(ctx: PlanContext, id: number): string {
 }
 
 /** Share-weighted freshness of an Exercise's muscles (1 = all fresh) under the given loads. */
-function readiness(exercise: Exercise, loads: Map<string, number>): number {
+function freshness(exercise: Exercise, loads: Map<string, number>): number {
   let total = 0;
   let score = 0;
   for (const [group, rating] of Object.entries(exercise.focusAreas)) {
@@ -213,7 +230,7 @@ function anchorCandidates(ctx: PlanContext, taken: Set<number>): Exercise[] {
   return ctx.poolIds
     .map((id) => ctx.byId.get(id)!)
     .filter((e) => !taken.has(e.id!) && doable(ctx, e))
-    .sort((a, b) => lastDone(ctx, a.id!).localeCompare(lastDone(ctx, b.id!)) || readiness(b, loads) - readiness(a, loads));
+    .sort((a, b) => lastDone(ctx, a.id!).localeCompare(lastDone(ctx, b.id!)) || freshness(b, loads) - freshness(a, loads));
 }
 
 /** Exercises rotation may pick: not the Warm-up or an Anchor, not "don't suggest", doable, not in the last 2 Sessions. */
@@ -233,12 +250,17 @@ function rotationCandidates(ctx: PlanContext, taken: Set<number>, allowRecent = 
  * Today's Session Plan: Warm-up, 2 Anchors, then Rotating Exercises for the rest of the target time.
  * `keepAnchors` (Rebuild) keeps those Anchors; `avoid` skips these Exercises for rotation where possible.
  */
-export function buildPlan(ctx: PlanContext, targetMinutes: number, opts: { keepAnchors?: number[]; avoid?: number[] } = {}): SessionPlan {
+export function buildPlan(
+  ctx: PlanContext,
+  targetMinutes: number,
+  opts: { keepAnchors?: number[]; avoid?: number[]; readiness?: Readiness } = {},
+): SessionPlan {
+  const readiness = opts.readiness ?? "normal";
   const items: PlanItem[] = [];
   const taken = new Set<number>();
   const loads = new Map(ctx.recovery.map((r) => [r.group, r.load]));
   const push = (e: Exercise, role: PlanRole) => {
-    const item = planItem(ctx, e, role);
+    const item = planItem(ctx, e, role, readiness);
     items.push(item);
     taken.add(e.id!);
     addLoad(loads, e, item.sets);
@@ -248,15 +270,15 @@ export function buildPlan(ctx: PlanContext, targetMinutes: number, opts: { keepA
   const kept = (opts.keepAnchors ?? []).map((id) => ctx.byId.get(id)).filter((e): e is Exercise => !!e && doable(ctx, e));
   for (const e of kept.length ? kept : anchorCandidates(ctx, taken).slice(0, ANCHORS_PER_SESSION)) push(e, "anchor");
 
-  let budget = targetMinutes * 60 - items.reduce((sum, item) => sum + itemSeconds(ctx, item), 0);
+  let budget = targetMinutes * 60 * (readiness === "rough" ? ROUGH_TIME : 1) - items.reduce((sum, item) => sum + itemSeconds(ctx, item), 0);
   const avoid = new Set(opts.avoid);
   const tooLong = new Set<number>();
   for (;;) {
     let pool = rotationCandidates(ctx, taken).filter((e) => !avoid.has(e.id!) && !tooLong.has(e.id!));
     if (pool.length === 0) pool = rotationCandidates(ctx, taken).filter((e) => !tooLong.has(e.id!));
-    const best = pool.sort((a, b) => readiness(b, loads) - readiness(a, loads) || lastDone(ctx, a.id!).localeCompare(lastDone(ctx, b.id!)))[0];
+    const best = pool.sort((a, b) => freshness(b, loads) - freshness(a, loads) || lastDone(ctx, a.id!).localeCompare(lastDone(ctx, b.id!)))[0];
     if (!best) break;
-    const item = planItem(ctx, best, "rotating");
+    const item = planItem(ctx, best, "rotating", readiness);
     const seconds = itemSeconds(ctx, item);
     if (seconds > budget) {
       tooLong.add(best.id!); // a shorter one may still fit
@@ -265,24 +287,24 @@ export function buildPlan(ctx: PlanContext, targetMinutes: number, opts: { keepA
     budget -= seconds;
     push(best, "rotating");
   }
-  return { items, targetMinutes };
+  return { items, targetMinutes, ...(readiness !== "normal" && { readiness }) };
 }
 
 /** Up to 3 swaps for a plan item: the next pool Anchors for an Anchor, otherwise the most similar doable Exercises. */
 export function alternatives(ctx: PlanContext, plan: SessionPlan, index: number): PlanItem[] {
   const item = plan.items[index];
   const taken = new Set(plan.items.map((i) => i.exerciseId));
-  if (item.role === "anchor") return anchorCandidates(ctx, taken).slice(0, 3).map((e) => planItem(ctx, e, "anchor"));
+  if (item.role === "anchor") return anchorCandidates(ctx, taken).slice(0, 3).map((e) => planItem(ctx, e, "anchor", plan.readiness));
 
   const current = ctx.byId.get(item.exerciseId);
   const loads = new Map(ctx.recovery.map((r) => [r.group, r.load]));
   let pool = rotationCandidates(ctx, taken);
   if (pool.length < 3) pool = rotationCandidates(ctx, taken, true);
   return pool
-    .map((e) => ({ e, score: similarity(current?.focusAreas ?? {}, e.focusAreas) + readiness(e, loads) / 10 }))
+    .map((e) => ({ e, score: similarity(current?.focusAreas ?? {}, e.focusAreas) + freshness(e, loads) / 10 }))
     .sort((a, b) => b.score - a.score)
     .slice(0, 3)
-    .map(({ e }) => planItem(ctx, e, item.role));
+    .map(({ e }) => planItem(ctx, e, item.role, plan.readiness));
 }
 
 /** Overlap of two muscle ratings, 0..1. */
@@ -385,7 +407,8 @@ export function describePlan(ctx: PlanContext, plan: SessionPlan): string {
   const parts: string[] = [];
   if (anchors.length) parts.push(`${anchors.join(" and ")} ${anchors.length > 1 ? "are" : "is"} due`);
   if (focus.length) parts.push(`the rest works fresh ${joinLabels(focus)}`);
-  return parts.length ? `${parts.join(", ")}.`.replace(/^./, (c) => c.toUpperCase()) : "A plan from your library.";
+  const day = plan.readiness === "rough" ? "A lighter day: fewer sets, same targets. " : plan.readiness === "fresh" ? "Feeling fresh: one more set on the Anchors. " : "";
+  return day + (parts.length ? `${parts.join(", ")}.`.replace(/^./, (c) => c.toUpperCase()) : "A plan from your library.");
 }
 
 // --- Draft: today's plan with edits, until it's started or the day ends ---

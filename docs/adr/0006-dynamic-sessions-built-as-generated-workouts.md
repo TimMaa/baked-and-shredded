@@ -59,3 +59,9 @@ Gemini doesn't build the plan. It writes the one-line reason, and on request ("s
 - A Session ended without Sets is deleted for saved Workouts too, not only built ones: an empty Session only skewed Completion Rates. A discarded plan comes back as today's draft, edits included.
 - Gemini rewords only a plan the app built (first build, Rebuild, target time), cached for the browser session. After hand edits the calculated reason shows (v1.8.1).
 - Changing the Warm-up, Anchors or equipment in Settings drops today's draft.
+
+## Readiness (#21)
+
+- Readiness is a new `readiness` field on the Session (DB v8), not the unused `rpe`: RPE is effort after a Session, readiness is how you feel before it.
+- It shapes the plan rather than gating it. Rough: 70% of the target time, at most 2 Sets per Exercise, targets held, and no "Try" hint during the Session. Fresh: one more Set on each Anchor.
+- Rough Sessions are left out of the planner's history for targets and plateaus, because they were held back on purpose. They still count for recovery, "last done" and "not in the last 2 Sessions". Fresh Sessions are left out only of the Set count, so the extra Set doesn't ratchet. The live "Last time" and "Try" hint (`getRecentPerformances`) still see every Session.

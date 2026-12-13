@@ -20,6 +20,10 @@ The hidden Workout behind one built Session: the Session Plan as it was started.
 Today's calculated plan, the same on Today and Train: a Warm-up, 2 Anchors, then Rotating Exercises filling the target time, each with targets. Editable before starting (swap, remove, add, don't suggest, rebuild). It stays as a draft until it's started or the day ends. Starting it creates a Generated Workout and a Session.
 _Avoid_: Workout Recommendation (that picks a saved Workout)
 
+**Readiness**:
+The check-in on Train before starting a Session Plan: rough, normal (default) or fresh, stored on the Session. Rough plans 70% of the target time, at most 2 Sets per Exercise, and holds targets; its Sessions don't count for progression or plateaus. Fresh adds one Set to each Anchor, which a later plan doesn't copy. Saved Workouts and older Sessions have none. There's no "sick" level: the user doesn't train when sick.
+_Avoid_: RPE (effort rated after a Session, a different thing), energy level
+
 **Warm-up**:
 The Exercise that always opens a Session Plan, chosen in Settings (default Rope Skipping). It's not an Anchor and doesn't take a rotating slot.
 

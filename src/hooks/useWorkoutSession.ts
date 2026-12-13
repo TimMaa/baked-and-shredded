@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from "react";
-import type { WorkoutExercise, SessionSet, Session, LoadType, TargetUnit } from "@/types";
+import type { WorkoutExercise, SessionSet, Session, LoadType, TargetUnit, Readiness } from "@/types";
 import * as db from "@/lib/db";
 import { effectiveWeight } from "@/lib/load";
 
@@ -72,6 +72,7 @@ interface HydratedSession {
   sessionId: number;
   totalSetsPlanned: number;
   startedAt: string;
+  readiness: Readiness | null;
   exerciseProgress: ExerciseProgress[];
   completedSets: (SessionSet & { exerciseName: string })[];
   activeSet: ActiveSet | null;
@@ -118,6 +119,7 @@ async function hydrateSession(session: Session): Promise<HydratedSession> {
     sessionId: session.id!,
     totalSetsPlanned: session.totalSetsPlanned,
     startedAt: session.startedAt,
+    readiness: session.readiness ?? null,
     exerciseProgress: progress,
     completedSets: enrichedSets,
     activeSet: nextSet,
@@ -131,6 +133,7 @@ export function useWorkoutSession() {
   const [completedSets, setCompletedSets] = useState<(SessionSet & { exerciseName: string })[]>([]);
   const [totalSetsPlanned, setTotalSetsPlanned] = useState(0);
   const [startedAt, setStartedAt] = useState<string | null>(null);
+  const [readiness, setReadiness] = useState<Readiness | null>(null);
   const [isResuming, setIsResuming] = useState(true);
 
   // Stopwatch
@@ -168,6 +171,7 @@ export function useWorkoutSession() {
     setSessionId(hydrated.sessionId);
     setTotalSetsPlanned(hydrated.totalSetsPlanned);
     setStartedAt(hydrated.startedAt);
+    setReadiness(hydrated.readiness);
     setExerciseProgress(hydrated.exerciseProgress);
     setCompletedSets(hydrated.completedSets);
     setActiveSet(hydrated.activeSet);
@@ -195,10 +199,11 @@ export function useWorkoutSession() {
   const startSession = useCallback(
     async (
       workoutId: number,
-      workoutExercises: (WorkoutExercise & { exerciseName: string; unilateral: boolean; loadType: LoadType })[]
+      workoutExercises: (WorkoutExercise & { exerciseName: string; unilateral: boolean; loadType: LoadType })[],
+      readiness: Readiness | null = null
     ) => {
       const total = workoutExercises.reduce((sum, we) => sum + we.sets, 0);
-      const result = await db.createSession(workoutId, total);
+      const result = await db.createSession(workoutId, total, readiness);
 
       if (result.status === "conflict") {
         // An Active Session already exists (e.g. started in another tab).
@@ -210,6 +215,7 @@ export function useWorkoutSession() {
       setSessionId(result.sessionId);
       setTotalSetsPlanned(total);
       setStartedAt(new Date().toISOString());
+      setReadiness(readiness);
       setCompletedSets([]);
 
       const progress: ExerciseProgress[] = workoutExercises.map((we) => ({
@@ -366,6 +372,7 @@ export function useWorkoutSession() {
     completedSets,
     totalSetsPlanned,
     startedAt,
+    readiness,
     isComplete,
     isResuming,
     remainingExercises,

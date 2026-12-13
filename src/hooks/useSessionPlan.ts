@@ -7,7 +7,7 @@ import {
 } from "@/lib/planner";
 import { getMuscleGroupLabel } from "@/lib/muscleGroups";
 import { calendarDaysAgo, toLocalDateKey } from "@/lib/utils";
-import type { Exercise, LoadType, WorkoutExercise } from "@/types";
+import type { Exercise, LoadType, Readiness, WorkoutExercise } from "@/types";
 
 export type StartableExercise = WorkoutExercise & { exerciseName: string; unilateral: boolean; loadType: LoadType };
 
@@ -54,7 +54,7 @@ export function useSessionPlan() {
   useEffect(() => {
     if (!ctx || !plan) return;
     const calculated = describePlan(ctx, plan);
-    const key = `planReason:${plan.items.map((i) => i.exerciseId).join(",")}`;
+    const key = `planReason:${plan.readiness ?? "normal"}:${plan.items.map((i) => i.exerciseId).join(",")}`;
     const cached = sessionStorage.getItem(key);
     // Only a plan the app built gets reworded; after hand edits the calculated reason is the truthful one.
     const askAi = gemini.isConfigured() && !cached && !plan.edited && plan.items.length > 0;
@@ -70,6 +70,7 @@ export function useSessionPlan() {
       .explainPlan({
         exercises: plan.items.map((i) => name(i.exerciseId)),
         reason: calculated,
+        readiness: plan.readiness ?? "normal",
         targets: rotationFocus(ctx, plan).map((g) => ({ muscle: getMuscleGroupLabel(g), status: status.get(g) ?? "fresh" })),
         recentSessions: ctx.data.sessions
           .filter((s) => s.completedAt && now - new Date(s.completedAt).getTime() < 14 * DAY)
@@ -108,15 +109,19 @@ export function useSessionPlan() {
     swap: (index: number, item: PlanItem) => replace(index, item),
     remove: (index: number) => replace(index, null),
     add: (exercise: Exercise) => {
-      if (ctx && plan) commit({ ...plan, edited: true, items: [...plan.items, planItem(ctx, exercise, "rotating")] });
+      if (ctx && plan) commit({ ...plan, edited: true, items: [...plan.items, planItem(ctx, exercise, "rotating", plan.readiness)] });
     },
     rebuild: () => {
-      if (ctx && plan) commit(buildPlan(ctx, plan.targetMinutes, { keepAnchors: anchorsOf(plan), avoid: plan.items.filter((i) => i.role === "rotating").map((i) => i.exerciseId) }));
+      if (ctx && plan) commit(buildPlan(ctx, plan.targetMinutes, { readiness: plan.readiness, keepAnchors: anchorsOf(plan), avoid: plan.items.filter((i) => i.role === "rotating").map((i) => i.exerciseId) }));
     },
     setTargetMinutes: async (targetMinutes: number) => {
       if (!ctx || !plan) return;
       await db.saveUserPreferences({ ...ctx.data.prefs, targetMinutes });
-      commit(buildPlan(ctx, targetMinutes, { keepAnchors: anchorsOf(plan) }));
+      commit(buildPlan(ctx, targetMinutes, { readiness: plan.readiness, keepAnchors: anchorsOf(plan) }));
+    },
+    /** The readiness check-in: rebuilds the plan for it, keeping the Anchors. */
+    setReadiness: (readiness: Readiness) => {
+      if (ctx && plan) commit(buildPlan(ctx, plan.targetMinutes, { readiness, keepAnchors: anchorsOf(plan) }));
     },
     /** Marks the Exercise "don't suggest" and refills its slot. */
     dontSuggest: async (index: number) => {
@@ -143,7 +148,7 @@ export function useSessionPlan() {
         const id = await db.createExercise({ name, ...rest });
         const c = await loadContext();
         setCtx(c);
-        commit({ ...plan, edited: true, items: plan.items.map((it, i) => (i === index ? planItem(c, c.byId.get(id)!, it.role) : it)) });
+        commit({ ...plan, edited: true, items: plan.items.map((it, i) => (i === index ? planItem(c, c.byId.get(id)!, it.role, plan.readiness) : it)) });
       } catch (e) {
         setAiError((e as Error).message);
       }
@@ -163,7 +168,7 @@ export function useSessionPlan() {
       setDismissals((n) => n + 1);
     },
     /** Saves the plan as a Generated Workout and clears the draft; returns what useWorkoutSession.startSession needs. */
-    start: async (): Promise<{ workoutId: number; exercises: StartableExercise[] } | null> => {
+    start: async (): Promise<{ workoutId: number; exercises: StartableExercise[]; readiness: Readiness } | null> => {
       if (!ctx || !plan || plan.items.length === 0) return null;
       const workoutId = await db.createWorkout({ name: GENERATED_NAME, description: null, generatedAt: new Date().toISOString() });
       for (const [orderIndex, item] of plan.items.entries()) {
@@ -177,7 +182,7 @@ export function useSessionPlan() {
         const e = ctx.byId.get(we.exerciseId)!;
         return { ...we, exerciseName: e.name, unilateral: e.unilateral, loadType: e.loadType };
       });
-      return { workoutId, exercises };
+      return { workoutId, exercises, readiness: plan.readiness ?? "normal" };
     },
     /** After a started plan was discarded (no Sets): bring it back as today's draft, edits included. */
     keepDraft: () => { if (plan) saveDraft(toLocalDateKey(new Date()), plan); },

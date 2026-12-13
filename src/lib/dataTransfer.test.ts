@@ -85,6 +85,14 @@ describe("importData", () => {
     expect((await db.getAllExercises())[0].noSuggest).toBeFalsy();
   });
 
+  it("restores Sessions from an older backup without readiness, and keeps a valid one", async () => {
+    const base = { workoutId: 1, totalSetsPlanned: 3, setsCompleted: 3, startedAt: "", completedAt: "", rpe: null, notes: null };
+    const result = await transfer.importData(exportFile({ ...validData, sessions: [{ id: 1, ...base }, { id: 2, ...base, readiness: "rough" }, { id: 3, ...base, readiness: "meh" }] }));
+
+    expect(result.success).toBe(true);
+    expect((await db.getAllSessions()).map((s) => s.readiness)).toEqual([null, "rough", null]);
+  });
+
   it("rejects a file with a unit the app doesn't know", async () => {
     await seedExercise();
     const bad = { ...validData, workoutExercises: [{ id: 1, workoutId: 1, exerciseId: 7, sets: 3, targetReps: 10, targetWeight: 5, targetUnit: "lbs", order: 0 }] };

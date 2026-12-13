@@ -11,7 +11,8 @@ export function useRestTimer() {
       const t = Date.now();
       setNow(t);
       if (t >= endsAt) {
-        navigator.vibrate?.([200, 100, 200]);
+        // Back after being away: the throttled tick comes late, and a buzz then would mean nothing.
+        if (t - endsAt < 2000) navigator.vibrate?.([200, 100, 200]);
         setEndsAt(null);
       }
     }, 250);

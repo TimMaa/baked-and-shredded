@@ -42,7 +42,7 @@ function session(id: number, daysAgo: number, exerciseIds: number[]): { session:
     })),
   );
   return {
-    session: { id, workoutId: 1, totalSetsPlanned: sets.length, setsCompleted: sets.length, startedAt: iso(end - sets.length * 60000), completedAt: iso(end), rpe: null, notes: null },
+    session: { id, workoutId: 1, totalSetsPlanned: sets.length, setsCompleted: sets.length, startedAt: iso(end - sets.length * 60000), completedAt: iso(end), rpe: null, notes: null, readiness: null },
     sets,
   };
 }
@@ -104,6 +104,43 @@ describe("buildPlan", () => {
     // Never done: defaults by load type.
     expect(planItem(ctx, exercises[6], "rotating")).toMatchObject({ sets: 3, targetReps: 10, targetWeight: 3, targetUnit: "band" });
     expect(planItem(ctx, exercises[0], "warmup")).toMatchObject({ sets: 1, targetReps: 1, targetWeight: 30, targetUnit: "s" });
+  });
+});
+
+describe("readiness", () => {
+  const twice = () => [session(1, 10, [2]), session(2, 8, [2])]; // Goblet Squat hit 10 × 10 kg twice
+  const marked = (h: ReturnType<typeof session>[], readiness: Session["readiness"]) => h.map((x) => ({ ...x, session: { ...x.session, readiness } }));
+
+  it("rough: shorter plan, at most 2 Sets, targets held", () => {
+    const ctx = planContext(data(twice()));
+    expect(planItem(ctx, exercises[1], "anchor", "rough")).toMatchObject({ sets: 2, targetWeight: 10 });
+    const normal = buildPlan(ctx, 45);
+    const rough = buildPlan(ctx, 45, { readiness: "rough" });
+    expect(rough.readiness).toBe("rough");
+    const sets = (p: typeof normal) => p.items.reduce((n, i) => n + i.sets, 0);
+    expect(sets(rough)).toBeLessThan(sets(normal) * 0.75);
+    expect(rough.items.every((i) => i.sets <= 2)).toBe(true);
+  });
+
+  it("fresh: one more Set on an Anchor that doesn't carry over", () => {
+    const ctx = planContext(data(twice()));
+    expect(planItem(ctx, exercises[1], "anchor", "fresh")).toMatchObject({ sets: 4, targetWeight: 11 });
+    expect(planItem(ctx, exercises[1], "rotating", "fresh")).toMatchObject({ sets: 3 });
+    // After a fresh day with 4 Sets, a normal plan goes back to 3.
+    const fresh = session(3, 5, [2]);
+    fresh.sets.push({ ...fresh.sets[2], id: 9999, setNumber: 4 });
+    const after = planContext(data([...twice(), ...marked([fresh], "fresh")]));
+    expect(planItem(after, exercises[1], "anchor")).toMatchObject({ sets: 3 });
+  });
+
+  it("rough days don't count for progression or plateaus", () => {
+    // Two rough Sessions with lower actuals after a normal one: targets come from the normal history.
+    const rough = marked([session(3, 6, [2]), session(4, 4, [2])], "rough");
+    for (const r of rough) for (const s of r.sets) s.actualReps = 6;
+    const ctx = planContext(data([...twice(), ...rough]));
+    expect(planItem(ctx, exercises[1], "anchor")).toMatchObject({ targetWeight: 11 });
+    const h = [session(1, 20, [2]), session(2, 15, [2]), session(3, 10, [2]), ...marked([session(4, 5, [2])], "rough")];
+    expect(plateau(planContext(data(h)), 2)).toBeNull(); // only 3 counted Sessions
   });
 });
 
