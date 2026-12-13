@@ -4,6 +4,11 @@ What changed in each release of Baked & Shredded, written for the person using i
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-13
+
+### Fixed
+- Reloading or reopening the app on any page (e.g. Train during a session) now works without signal. Before, only Today did, and other pages showed the browser's offline page.
+
 ## [1.6.0] - 2026-12-13
 
 ### Added
@@ -81,7 +86,8 @@ Back up before updating: this version converts your data once (see Settings → 
 
 First versioned release.
 
-[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.6.1...HEAD
+[1.6.1]: https://github.com/TimMaa/baked-and-shredded/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.3.0...v1.4.0

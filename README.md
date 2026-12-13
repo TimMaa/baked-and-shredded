@@ -18,6 +18,7 @@ How to cut a release:
 1. While working, add user-facing changes under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) (Added / Changed / Fixed, written for the user, not as commit messages).
 2. Rename that heading to `## [X.Y.Z] - YYYY-MM-DD`, add a new empty `## [Unreleased]` above it, update the compare links at the bottom, and commit this together with the work.
 3. `npm version minor -m "Release %s"` (or `patch` / `major`). This makes a separate commit that only bumps `package.json` / `package-lock.json`, and creates the annotated tag `vX.Y.Z`.
-4. `git push --follow-tags`. Pushing to `main` deploys to production through Cloudflare Pages.
+4. `git push --follow-tags`. Pushing to `main` deploys to production through Cloudflare Pages. The version-bump commit needs no Co-Authored-By trailer.
+5. "Closes #N" in the feature commit closes the issue on push, so post the closing comment with `gh issue comment`. `gh issue close --comment` on an already-closed issue drops the comment.
 
 There are no GitHub Releases: CHANGELOG.md and its compare links are the release notes. Settings shows the running version and build time.

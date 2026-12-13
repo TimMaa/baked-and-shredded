@@ -20,6 +20,8 @@ navigator.serviceWorker?.addEventListener("controllerchange", markUpdated);
 // On reopen, the new worker often takes over during the navigation, before any of this code runs, so
 // controllerchange is missed. Check instead whether this page's own bundle is still precached: Workbox drops
 // the previous version's files once the new one is activated.
+// ponytail: the race was never shown on a device; it showed up only in a local test that turned out to be a 304
+// artifact. Delete this check if it ever gets in the way; controllerchange covers updates found while open.
 async function checkPageIsCurrent() {
   if (!hadController) return;
   const worker = (await navigator.serviceWorker.ready).active;
@@ -88,7 +90,7 @@ export function usePWA() {
   }, [installPrompt]);
 
   const reloadForUpdate = useCallback(() => window.location.reload(), []);
-  // A query string the precache doesn't know, so the navigation reaches the network and Access can sign in again.
+  // The service worker's navigation route skips ?reauth, so this reaches the network and Access can sign in again.
   const signIn = useCallback(() => window.location.assign("/?reauth=1"), []);
 
   return { canInstall, install, updateAvailable, reloadForUpdate, needsSignIn, signIn, isOnline };

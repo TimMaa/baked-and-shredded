@@ -6,7 +6,7 @@ Now `src/sw/service-worker.ts` calls `skipWaiting()` on install. The page offers
 - a new worker takes it over (`controllerchange`), or
 - on startup, the page's own bundle is no longer in the precache. That covers a worker that took over during the navigation, before any page code ran.
 
-`reg.update()` runs on open and hourly. If that check fails while online, the Cloudflare Access session has most likely expired: the service worker script redirects to the login, and browsers refuse redirects for it. The page then offers "Sign in", which navigates to `/?reauth=1`. That URL isn't precached, so the request reaches Access.
+`reg.update()` runs on open and hourly. If that check fails while online, the Cloudflare Access session has most likely expired: the service worker script redirects to the login, and browsers refuse redirects for it. The page then offers "Sign in", which navigates to `/?reauth=1`. The service worker serves every app route from the precache (so reloads work offline), except `/cdn-cgi/` and any URL with `reauth=`, which must reach Access.
 
 Why:
 - An installed PWA is often never fully closed. Without this, a deploy could go unnoticed for days, or forever once the Access session expires.
