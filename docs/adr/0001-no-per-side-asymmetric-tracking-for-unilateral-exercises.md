@@ -1,0 +1,3 @@
+# No per-side asymmetric tracking for unilateral exercises
+
+A Set's actual reps/weight stays a single number even for a Unilateral Exercise (e.g. single-arm row) — there is no left/right split anywhere in the data model or UI. We considered letting a Set record different actuals per side (a weaker arm doing fewer reps than the stronger one), but rejected it: it would require a `SessionSet` schema change and a materially more complex Execute UI, in service of an edge case (meaningfully different performance side-to-side) rather than the common case. Record Deviation already covers "did a different number than target" — it just can't attribute that difference to one side.

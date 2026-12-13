@@ -16,7 +16,20 @@ npm run test       # vitest run
 
 ## Workflow
 
-All work happens on `main`. Temporary local branches are fine for exploration, but only `main` is pushed to the remote. No feature branches, no PRs.
+All work happens on `main`. Temporary local branches are fine for exploration, but only `main` is pushed to the remote. No feature branches, no PRs. Commit and push only when the user says so.
+
+The improvement plan lives in GitHub issue #8 (map) and its sub-issues. Pick the next unblocked one; see `docs/agents/issue-tracker.md` for the commit and closing-comment format.
+
+### Definition of done
+
+Each issue ships with its own docs, never batched:
+
+- `npm run build`, `npm run lint` and `npm run test` pass.
+- Checked in a real browser at phone width. AI changes are checked with one real Gemini call.
+- `CONTEXT.md` has every new or changed domain term.
+- An ADR in `docs/adr/` for every decision that is hard to reverse, surprising without context, and a real trade-off.
+- This file's Architecture section still matches the code.
+- Export/import (`src/lib/dataTransfer.ts`) covers any new stored data.
 
 ## Architecture
 

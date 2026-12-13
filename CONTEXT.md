@@ -1,0 +1,85 @@
+# Baked and Shredded
+
+A personal workout tracker: plan reusable workouts, execute them as timed sessions, log freeform physical activity, and get AI-assisted coaching (recommendations, generation, exercise/activity classification).
+
+## Language
+
+### Planning
+
+**Exercise**:
+A reusable movement definition in the library — name, description, form tip, focus areas (which muscles it works and how intensely), and required equipment. Exists independently of any workout.
+
+**Workout**:
+A named, reusable training plan: an ordered list of exercises with target sets/reps/weight. Not a single training event — see Session.
+_Avoid_: Session, training day (a Workout is the template; a Session is one instance of doing it)
+
+**Workout Exercise**:
+The join between a Workout and an Exercise: target sets, target reps, target weight/time, and its position (order index) within the workout.
+
+**Archived Workout**:
+A Workout that has at least one Session in its history, so deleting it soft-deletes instead (sets `archivedAt`, keeps the row) to preserve past Sessions' referential integrity and analytics. A Workout with no Session history is hard-deleted on removal.
+
+**Unilateral Exercise**:
+An Exercise worked one side at a time (e.g. single-arm row, single-leg deadlift, dead bug), marked by a persisted boolean property on the Exercise. Set via manual toggle, single-exercise AI Classification, or Workout Generation — all three share the same judgment about whether an exercise is unilateral.
+
+**Equipment**:
+Free-text tags on an Exercise describing what's needed to perform it (e.g. "dumbbell", "bench"). Also stored as a user preference (available equipment) to steer AI-assisted exercise selection.
+
+### Training
+
+**Session**:
+One instance of performing a Workout, from start to (optional) completion — tracks planned vs. completed set counts, start/complete timestamps, RPE (rate of perceived exertion), and notes.
+_Avoid_: Workout (see above), workout log
+
+**Active Session**:
+The Session currently in progress (`completedAt` is unset). Resumes automatically on app load. The domain intends at most one Active Session at a time, though this isn't currently enforced in code.
+_Avoid_: current workout
+
+**Set** (Session Set):
+One logged unit of work within a Session, tied to a specific Workout Exercise: the target (reps/weight/time) it was logged against, and the actual reps/weight performed. For a Unilateral Exercise, one Set still covers both sides — reps/weight are understood as "per side," not doubled, and the actual has no per-side (left/right) breakdown.
+_Avoid_: rep (a Set is a group of reps, not one rep)
+
+**Expected** (Set status):
+A Set whose actual reps/weight exactly matched its target — logged with a single confirm action, no manual entry needed.
+
+**Deviation** (Set status):
+A Set whose actual reps/weight was explicitly entered because it differed from the target (heavier, lighter, more reps, fewer reps, etc.).
+_Avoid_: miss, failure (a Deviation can be exceeding the target, not just falling short)
+
+**Completion Rate**:
+Of a Session's planned sets, the percentage actually logged (`setsCompleted / totalSetsPlanned`). Measures how much of the plan you did.
+
+**Adherence Rate**:
+Of a Session's logged sets, the percentage that were Expected rather than Deviations (`expectedSets / setsCompleted`). Measures how closely you stuck to the plan for what you did do.
+_Avoid_: using interchangeably with Completion Rate — a session can be 100% complete with low adherence if most sets deviated from target
+
+**Personal Record (PR)**:
+The best recorded value (weight, reps, or time) for a given Exercise, tied to the Session in which it was achieved.
+
+### Freeform tracking
+
+**Activity**:
+A freeform physical activity log entry (e.g. a run, a football game) outside the Workout/Session system — name, duration, muscle groups worked, and when it happened. Has no plan, no targets, and no Expected/Deviation tracking, unlike a Session.
+_Avoid_: Session, workout (an Activity is deliberately unstructured)
+
+### Muscle tracking
+
+**Focus Areas** (Muscle Ratings):
+A per-muscle-group intensity rating (0-5, 0 = not involved, 5 = primary mover/heavily worked) capped at a 25-point total budget. Used on both Exercises (which muscles it targets) and Activities (which muscles it worked).
+_Avoid_: muscle groups (that's the set of possible keys; Focus Areas is the rated mapping)
+
+### AI coaching
+
+**Workout Recommendation**:
+An AI suggestion of which *existing* Workout to do today, reasoned from recovery time per muscle group and recent training history.
+_Avoid_: Workout Generation (below) — a Recommendation picks among existing Workouts, it never creates one
+
+**Workout Generation**:
+AI-authored creation of an entirely new Workout from a natural-language prompt — may reuse Exercises from the library or create new ones, respecting the user's available Equipment.
+_Avoid_: Workout Recommendation
+
+**Exercise Classification**:
+AI-assisted estimation of an Exercise's description, form tip, and Focus Areas from just its name.
+
+**Activity Classification**:
+AI-assisted estimation of an Activity's Focus Areas from just its name.
