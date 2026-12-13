@@ -4,8 +4,10 @@ What changed in each release of Baked & Shredded, written for the person using i
 
 ## [Unreleased]
 
+## [1.11.1] - 2026-12-13
+
 ### Fixed
-- An exercise you've only done on rough days keeps its last weight and reps in the plan, instead of starting over at the defaults.
+- An exercise you've only done on rough days keeps its last weight and reps in the plan, instead of starting over at the defaults, and plans 3 sets again on a normal day.
 
 ## [1.11.0] - 2026-12-13
 
@@ -156,7 +158,8 @@ Back up before updating: this version converts your data once (see Settings → 
 
 First versioned release.
 
-[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.11.0...HEAD
+[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.11.1...HEAD
+[1.11.1]: https://github.com/TimMaa/baked-and-shredded/compare/v1.11.0...v1.11.1
 [1.11.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.8.3...v1.9.0
