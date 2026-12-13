@@ -14,7 +14,7 @@ A named, reusable training plan: an ordered list of exercises with target sets/r
 _Avoid_: Session, training day (a Workout is the template; a Session is one instance of doing it). Don't call it "template" in the UI.
 
 **Generated Workout**:
-The hidden Workout behind one built Session: the Session Plan as it was started. Not shown in the Library or pickers, grouped as "Built sessions" in Progress. "Save as workout" names it and turns it into a normal Workout (ADR 0006).
+The hidden Workout behind one built Session: the Session Plan as it was started. Not shown in the Library or pickers, never changed afterwards (frozen like an Archived Workout), grouped as one "Built sessions" row in Progress. "Save as workout" names it and turns it into a normal Workout (ADR 0006).
 
 **Session Plan**:
 Today's calculated plan, the same on Today and Train: a Warm-up, 2 Anchors, then Rotating Exercises filling the target time, each with targets. Editable before starting (swap, remove, add, don't suggest, rebuild). It stays as a draft until it's started or the day ends. Starting it creates a Generated Workout and a Session.
@@ -24,10 +24,10 @@ _Avoid_: Workout Recommendation (that picks a saved Workout)
 The Exercise that always opens a Session Plan, chosen in Settings (default Rope Skipping). It's not an Anchor and doesn't take a rotating slot.
 
 **Anchor**:
-An Exercise from the user's Anchor pool (4 by default, 3–6), meant to get progressively heavier. Every Session Plan has 2 Anchors, the least recently done from the pool. The pool changes only when the user edits it. After 3 Sessions without progress, the app suggests a swap.
+An Exercise from the user's Anchor pool (4 by default, 3–6), meant to get progressively heavier. Every Session Plan has 2 Anchors, the least recently done from the pool, so with 4 they alternate in pairs (AB, CD, AB …). That's intended. The pool changes only when the user edits it. After 3 Sessions without progress, the app suggests a swap.
 
 **Rotating Exercise**:
-Any other Exercise in a Session Plan. Chosen by the freshest muscles, none from the last 2 Sessions, least recently done first (never-done Exercises included). An Exercise marked "don't suggest" is never picked, but can still be added by hand or used in Workouts.
+Any other Exercise in a Session Plan. Chosen by the freshest muscles (counting the planned Warm-up and Anchors as already done), none from the last 2 Sessions, least recently done first (never-done Exercises included). An Exercise marked "don't suggest" is never picked, but can still be added by hand or used in Workouts.
 
 **Workout Exercise**:
 The join between a Workout and an Exercise: target sets, target reps, target weight/time, and its position (order index) within the workout.

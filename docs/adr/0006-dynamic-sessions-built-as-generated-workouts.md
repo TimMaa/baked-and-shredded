@@ -12,7 +12,7 @@ Today's **Session Plan** (the same one on Today and Train) is calculated:
 1. the **Warm-up** chosen in Settings (default Rope Skipping);
 2. **2 Anchors**: the least recently done from the user's Anchor pool (4 by default, 3–6), freshness as tie-break, even if their muscles are fatigued;
 3. **Rotating Exercises** for the rest of the target time:
-   - chosen by the freshest muscles;
+   - chosen by the freshest muscles, counting the planned Warm-up and Anchors as already done, so rotation fills around them;
    - none from the last 2 Sessions;
    - least recently done first, never-done ones included;
    - Exercises marked "don't suggest" and those the available equipment can't do are excluded.
@@ -35,6 +35,13 @@ Gemini doesn't build the plan. It writes the one-line reason, and on request ("s
 - **A fixed split** (A/B/C or push/pull/legs): at 1.7 Sessions a week each muscle would wait about two weeks.
 
 ## Consequences
+
+- **A Generated Workout is not a template, and it's frozen.** Today "live Workout" means `!archivedAt`, checked directly in 7 places (useWorkouts, recommendation, ExecutePage, updateExercise, deleteExercise, the v5 migration, import). Replace them with two named predicates:
+  - `isTemplate(w)` = not archived and not generated: Library, pickers, recommendation.
+  - `isFrozen(w)` = archived or generated: never changed by updateExercise, deleteExercise or load normalisation. Otherwise archiving an Exercise would rewrite past Session Plans.
+
+  "Save as workout" clears the generated flag, which makes the Workout a template and mutable from then on.
+- A started Session that ends with no Sets is deleted together with its Generated Workout, so no orphans pile up.
 
 - Generated Workouts accumulate (about 90 a year). They're hidden from the Library and pickers and grouped as "Built sessions" in Progress.
 - Equipment filtering needs every Exercise tagged first (#20 before #22).
