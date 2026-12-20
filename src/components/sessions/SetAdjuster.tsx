@@ -15,13 +15,13 @@ function Stepper({ label, value, display, onChange, step, min = 0, max = Infinit
 }) {
   return (
     <div className="flex items-center justify-between gap-2">
-      <span className="text-sm text-muted-foreground">{label}</span>
+      <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{label}</span>
       <div className="flex items-center gap-2">
-        <Button variant="outline" className="size-12" aria-label={`Less ${label.toLowerCase()}`} disabled={value <= min} onClick={() => onChange(Math.max(min, step(value, -1)))}>
+        <Button variant="outline" className="size-12 active:scale-95" aria-label={`Less ${label.toLowerCase()}`} disabled={value <= min} onClick={() => onChange(Math.max(min, step(value, -1)))}>
           <Minus className="size-5" />
         </Button>
-        <span className="min-w-24 text-center text-lg font-semibold tabular-nums">{display}</span>
-        <Button variant="outline" className="size-12" aria-label={`More ${label.toLowerCase()}`} disabled={value >= max} onClick={() => onChange(Math.min(max, step(value, 1)))}>
+        <span className="min-w-24 text-center text-2xl font-bold tabular-nums tracking-[-0.02em]">{display}</span>
+        <Button variant="outline" className="size-12 active:scale-95" aria-label={`More ${label.toLowerCase()}`} disabled={value >= max} onClick={() => onChange(Math.min(max, step(value, 1)))}>
           <Plus className="size-5" />
         </Button>
       </div>
@@ -48,7 +48,7 @@ export function SetAdjuster({ targetReps, targetWeight, lastWeight, targetUnit, 
   const showLoad = targetUnit !== "kg" || loadType !== "bodyweight";
 
   return (
-    <div className="space-y-3 rounded-md border p-3">
+    <div className="space-y-2 rounded-lg bg-foreground/5 p-3">
       {targetUnit !== "s" && (
         <Stepper label="Reps" value={reps} display={String(reps)} onChange={setReps} step={(v, d) => v + d} />
       )}
@@ -62,7 +62,7 @@ export function SetAdjuster({ targetReps, targetWeight, lastWeight, targetUnit, 
         <Stepper label="Time" value={weight} display={`${weight}s`} onChange={setWeight} step={(v, d) => v + 5 * d} />
       )}
       <Button
-        className="h-14 w-full text-lg"
+        className="h-14 w-full text-lg active:scale-95"
         onClick={() => onSave(targetUnit === "s" ? 1 : reps, targetUnit === "kg" && (!showLoad || (weight === 0 && targetWeight == null)) ? null : weight)}
       >
         Save set

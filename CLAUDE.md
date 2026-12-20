@@ -43,7 +43,7 @@ src/
 
   pages/                Route-level components
     HomePage.tsx          Today (/): Session Plan (read-only), active/last session, week strip, Muscle Recovery (BodyHeatmap), log Activity (Log again chips with Undo), backup reminder
-    ExecutePage.tsx       Train (/train): edit and start the Session Plan, or a saved Workout (ranked), live session, auto-advance, exercise switch, stopwatch, Rest (full or switch rest, pick next on the Rest card), Feedback after an Exercise's last Set
+    ExecutePage.tsx       Train (/train): edit and start the Session Plan, or a saved Workout (ranked), live session (sticky top bar with progress, End and the Rest pill; Confirm and Adjust pinned above the bottom nav), auto-advance, exercise switch, stopwatch, Rest (full or switch rest, pick next from the Next chips while resting), Feedback after an Exercise's last Set
     HistoryPage.tsx       Progress (/progress): PRs from Sets, sessions with drill-down, workout and deviation analytics
     ExerciseDrilldownPage.tsx Progress for one Exercise (/progress/exercise/:id)
     LibraryPage.tsx       Library (/library): tabs for ExercisesPage and WorkoutsPage (not routes of their own)

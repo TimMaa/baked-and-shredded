@@ -281,28 +281,44 @@ export function ExecutePage() {
   const progressPct = totalSetsPlanned > 0 ? (setsCompleted / totalSetsPlanned) * 100 : 0;
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-lg font-bold">
-            {setsCompleted} / {totalSetsPlanned} sets
-          </h1>
-          {startedAt && (
-            <p className="text-xs text-muted-foreground">
-              Started {new Date(startedAt).toLocaleTimeString()}
-            </p>
-          )}
+    <div className="space-y-3">
+      {/* Sticky status bar: progress, End, and the Rest pill while resting */}
+      <div className="sticky top-0 z-40 -mx-4 -mt-6 space-y-2 border-b border-border/15 bg-background/80 px-4 pb-2 pt-4 backdrop-blur-md">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h1 className="text-2xl font-bold tabular-nums tracking-[-0.02em]">
+              {setsCompleted}<span className="text-muted-foreground"> / {totalSetsPlanned}</span>
+              <span className="ml-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">sets</span>
+            </h1>
+            {startedAt && (
+              <p className="text-[11px] uppercase tracking-wider text-muted-foreground tabular-nums">
+                Started {new Date(startedAt).toLocaleTimeString()}
+              </p>
+            )}
+          </div>
+          <Button variant="destructive" className="h-11 px-4 text-base active:scale-95" onClick={isComplete ? handleEndSession : () => setShowEndConfirm(true)}>
+            <Square className="size-4" /> End
+          </Button>
         </div>
-        <Button variant="destructive" className="h-12 px-5 text-base" onClick={isComplete ? handleEndSession : () => setShowEndConfirm(true)}>
-          <Square className="size-5" /> End
-        </Button>
-      </div>
 
-      <div className="h-2 rounded-full bg-muted">
-        <div
-          className="h-full rounded-full bg-primary transition-all"
-          style={{ width: `${progressPct}%` }}
-        />
+        <div className="h-1 rounded-full bg-muted">
+          <div
+            className="h-full rounded-full bg-primary transition-all"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+
+        {rest.remaining > 0 && (
+          <div className="flex items-center gap-2 rounded-full bg-primary/5 py-1 pl-4 pr-1 ring-1 ring-primary/15">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Rest</span>
+            <span className="flex-1 text-2xl font-bold tabular-nums tracking-[-0.02em]" role="timer" aria-live="off">
+              {Math.floor(rest.remaining / 60)}:{String(rest.remaining % 60).padStart(2, "0")}
+            </span>
+            <Button variant="ghost" className="h-11 rounded-full px-3 tabular-nums active:scale-95" onClick={() => rest.add(-15)}>−15s</Button>
+            <Button variant="ghost" className="h-11 rounded-full px-3 tabular-nums active:scale-95" onClick={() => rest.add(15)}>+15s</Button>
+            <Button variant="secondary" className="h-11 rounded-full px-4 active:scale-95" onClick={rest.skip}>Skip</Button>
+          </div>
+        )}
       </div>
 
       {feedbackFor && (
@@ -316,7 +332,7 @@ export function ExecutePage() {
             </div>
             <div className="grid grid-cols-3 gap-2">
               {FEEDBACK.map((f) => (
-                <Button key={f} variant="outline" className="h-12" onClick={() => giveFeedback(f)}>
+                <Button key={f} variant="outline" className="h-12 active:scale-95" onClick={() => giveFeedback(f)}>
                   {FEEDBACK_LABEL[f]}
                 </Button>
               ))}
@@ -325,42 +341,25 @@ export function ExecutePage() {
         </Card>
       )}
 
-      {rest.remaining > 0 && (
-        <Card className="border-primary/40 bg-primary/5">
-          <CardContent className="flex items-center justify-between gap-2 py-3">
-            <div>
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">Rest</p>
-              <p className="text-3xl font-bold tabular-nums" role="timer" aria-live="off">
-                {Math.floor(rest.remaining / 60)}:{String(rest.remaining % 60).padStart(2, "0")}
-              </p>
-            </div>
-            <div className="flex gap-1.5">
-              <Button variant="outline" className="h-12" onClick={() => rest.add(-15)}>−15s</Button>
-              <Button variant="outline" className="h-12" onClick={() => rest.add(15)}>+15s</Button>
-              <Button variant="secondary" className="h-12" onClick={rest.skip}>Skip</Button>
-            </div>
-          </CardContent>
-          {remainingExercises.length > 1 && (
-            <CardContent className="space-y-1.5 pb-3">
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">Next</p>
-              <div className="flex flex-wrap gap-2">
-                {remainingExercises.map((ep) => (
-                  <button
-                    key={ep.workoutExerciseId}
-                    aria-pressed={ep.workoutExerciseId === activeSet?.workoutExerciseId}
-                    onClick={() => handleSwitchExercise(ep.workoutExerciseId)}
-                    className={cn(
-                      "rounded-full border px-3 py-1.5 text-sm font-medium",
-                      ep.workoutExerciseId === activeSet?.workoutExerciseId ? "border-primary bg-primary text-primary-foreground" : "bg-background",
-                    )}
-                  >
-                    {ep.exerciseName} ({ep.completedSets}/{ep.totalSets})
-                  </button>
-                ))}
-              </div>
-            </CardContent>
-          )}
-        </Card>
+      {rest.remaining > 0 && remainingExercises.length > 1 && (
+        <div className="space-y-2">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Next</p>
+          <div className="flex flex-wrap gap-2">
+            {remainingExercises.map((ep) => (
+              <button
+                key={ep.workoutExerciseId}
+                aria-pressed={ep.workoutExerciseId === activeSet?.workoutExerciseId}
+                onClick={() => handleSwitchExercise(ep.workoutExerciseId)}
+                className={cn(
+                  "min-h-11 rounded-full px-4 text-sm font-medium ring-1 transition-transform duration-150 active:scale-95",
+                  ep.workoutExerciseId === activeSet?.workoutExerciseId ? "bg-primary text-primary-foreground ring-primary" : "bg-background ring-border/60",
+                )}
+              >
+                {ep.exerciseName} <span className="tabular-nums opacity-70">{ep.completedSets}/{ep.totalSets}</span>
+              </button>
+            ))}
+          </div>
+        </div>
       )}
 
       {isComplete && (
@@ -372,43 +371,55 @@ export function ExecutePage() {
         </Card>
       )}
 
-      {activeSet && (
-        <Card className="border-primary/50">
-          <CardContent className="space-y-3 pt-4">
-            <div className="text-center">
-              <p className="text-lg font-bold">{activeSet.exerciseName}</p>
+      {activeSet && (<>
+        <Card className="border-l-3 border-primary">
+          <CardContent className="space-y-4">
+            <div>
+              <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground tabular-nums">
+                Set {activeSet.setNumber}
+              </p>
+              <p className="text-xl font-bold tracking-[-0.02em]">{activeSet.exerciseName}</p>
               {activeExerciseTip && (
-                <p className="text-xs text-muted-foreground italic flex items-center justify-center gap-1 mt-0.5">
+                <p className="text-xs text-muted-foreground italic flex items-center gap-1 mt-0.5">
                   <Lightbulb className="size-3" /> {activeExerciseTip}
                 </p>
               )}
-              <p className="text-sm text-muted-foreground mt-1">
-                Set {activeSet.setNumber}
-              </p>
               {activeSet.unilateral && (
                 <p className="text-xs text-muted-foreground">Do both sides, then confirm once</p>
               )}
             </div>
-            <div className="flex justify-center gap-3">
+            <div className="grid grid-cols-2 gap-2">
               {activeSet.targetUnit === "s" ? (
-                <Badge variant="secondary">{formatLoad("s", activeSet.targetWeight)}{activeSet.unilateral && " / side"}</Badge>
+                <div className="col-span-2 rounded-lg bg-foreground/5 px-3 py-2">
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Time{activeSet.unilateral && " / side"}</p>
+                  <p className="text-2xl font-bold tabular-nums tracking-[-0.02em]">{formatLoad("s", activeSet.targetWeight)}</p>
+                </div>
               ) : (
                 <>
-                  <Badge variant="secondary">{activeSet.targetReps} reps{activeSet.unilateral && " / side"}</Badge>
-                  <Badge variant={formatLoad(activeSet.targetUnit, activeSet.targetWeight, activeSet.loadType) === "No target weight" ? "outline" : "secondary"}>
-                    {formatLoad(activeSet.targetUnit, activeSet.targetWeight, activeSet.loadType)}
-                  </Badge>
+                  <div className="rounded-lg bg-foreground/5 px-3 py-2">
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Reps{activeSet.unilateral && " / side"}</p>
+                    <p className="text-2xl font-bold tabular-nums tracking-[-0.02em]">{activeSet.targetReps}</p>
+                  </div>
+                  <div className="rounded-lg bg-foreground/5 px-3 py-2">
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Load</p>
+                    <p className={cn(
+                      "font-bold tabular-nums tracking-[-0.02em]",
+                      formatLoad(activeSet.targetUnit, activeSet.targetWeight, activeSet.loadType) === "No target weight" ? "pt-1.5 text-sm text-muted-foreground" : "text-2xl",
+                    )}>
+                      {formatLoad(activeSet.targetUnit, activeSet.targetWeight, activeSet.loadType)}
+                    </p>
+                  </div>
                 </>
               )}
             </div>
 
             {activeSet.loadType === "weighted" && activeSet.targetUnit === "kg" && activeSet.targetWeight != null && (() => {
               const load = howToLoad(activeSet.targetWeight, sp.exercise(activeSet.exerciseId), sp.ctx?.data.prefs.weightKits);
-              return load && <p className="-mt-1 text-center text-xs text-muted-foreground">Load: {load}</p>;
+              return load && <p className="-mt-2 text-xs text-muted-foreground tabular-nums">Load: {load}</p>;
             })()}
 
             {(previous || suggestion) && (
-              <div className="rounded-md border bg-muted/30 px-3 py-2 space-y-1">
+              <div className="rounded-lg bg-muted/40 px-3 py-2 space-y-1 tabular-nums">
                 {previous && (
                   <p className="text-xs text-muted-foreground">
                     Last time: {previous.sets.map((s) => formatSet(activeSet.targetUnit, s.actualReps, s.actualWeight, activeSet.loadType, activeSet.unilateral)).join(", ")}
@@ -433,26 +444,6 @@ export function ExecutePage() {
                 onReset={resetStopwatch}
               />
             )}
-
-            <div className="flex gap-2">
-              <Button onClick={handleConfirmExpected} className="flex-1 h-16 text-xl">
-                <Check className="size-6" /> Confirm
-              </Button>
-              {activeSet.targetUnit === "s" && stopwatchMs > 0 && (
-                <Button variant="secondary" className="h-16 text-xl" onClick={handleStopwatchComplete}>
-                  {formatStopwatchTime(stopwatchMs)}
-                </Button>
-              )}
-            </div>
-
-            <Button
-              variant="outline"
-              className="w-full h-14 text-lg"
-              aria-expanded={showDeviation}
-              onClick={() => setShowDeviation(!showDeviation)}
-            >
-              <SlidersHorizontal className="size-5" /> Adjust
-            </Button>
 
             {showDeviation && (
               <SetAdjuster
@@ -484,7 +475,7 @@ export function ExecutePage() {
                     <button
                       key={ep.workoutExerciseId}
                       onClick={() => handleSwitchExercise(ep.workoutExerciseId)}
-                      className="rounded-full border px-4 py-2 text-sm font-medium transition-colors hover:bg-accent hover:border-primary"
+                      className="min-h-11 rounded-full px-4 text-sm font-medium ring-1 ring-border/60 transition duration-150 hover:bg-accent hover:ring-primary active:scale-95"
                     >
                       {ep.exerciseName} ({ep.completedSets}/{ep.totalSets})
                     </button>
@@ -493,7 +484,28 @@ export function ExecutePage() {
             )}
           </CardContent>
         </Card>
-      )}
+
+        {/* Thumb zone: sticks just above the bottom nav (bottom-16) */}
+        <div className="sticky bottom-16 z-40 -mx-4 flex gap-2 border-t border-border/15 bg-background/80 px-4 py-2 backdrop-blur-md">
+          <Button onClick={handleConfirmExpected} variant={showDeviation ? "outline" : "default"} className="h-14 flex-1 text-xl active:scale-95">
+            <Check className="size-6" /> Confirm
+          </Button>
+          {activeSet.targetUnit === "s" && stopwatchMs > 0 && (
+            <Button variant="secondary" className="h-14 text-xl tabular-nums active:scale-95" onClick={handleStopwatchComplete}>
+              {formatStopwatchTime(stopwatchMs)}
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            className="size-14 active:scale-95"
+            aria-label="Adjust"
+            aria-expanded={showDeviation}
+            onClick={() => setShowDeviation(!showDeviation)}
+          >
+            <SlidersHorizontal className="size-5" />
+          </Button>
+        </div>
+      </>)}
 
       {/* Fallback picker when no active set and not complete */}
       {!activeSet && !isComplete && remainingExercises.length > 0 && (
@@ -504,7 +516,7 @@ export function ExecutePage() {
               <button
                 key={ep.workoutExerciseId}
                 onClick={() => selectNextSet(ep.workoutExerciseId)}
-                className="rounded-full border px-4 py-2 text-sm font-medium transition-colors hover:bg-accent hover:border-primary"
+                className="min-h-11 rounded-full px-4 text-sm font-medium ring-1 ring-border/60 transition duration-150 hover:bg-accent hover:ring-primary active:scale-95"
               >
                 {ep.exerciseName} ({ep.completedSets}/{ep.totalSets})
               </button>
@@ -514,15 +526,15 @@ export function ExecutePage() {
       )}
 
       {completedSets.length > 0 && (
-        <div className="space-y-1.5">
-          <h3 className="text-sm font-medium text-muted-foreground">Recent</h3>
+        <div className="space-y-2">
+          <h3 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Recent</h3>
           {completedSets.slice(0, 5).map((s) => (
             <div
               key={s.id}
-              className="flex items-center justify-between rounded-md border px-3 py-2 text-sm"
+              className="flex min-h-11 items-center justify-between gap-2 rounded-lg bg-foreground/5 px-3 text-sm opacity-55"
             >
-              <span>{s.exerciseName} — Set {s.setNumber}</span>
-              <Badge variant={s.status === "expected" ? "secondary" : "outline"}>
+              <span><span className="font-medium">{s.exerciseName}</span> <span className="tabular-nums text-muted-foreground">· Set {s.setNumber}</span></span>
+              <Badge className="tabular-nums" variant={s.status === "expected" ? "secondary" : "outline"}>
                 {s.status === "expected" ? "as planned" : `${formatSet(s.targetUnit, s.actualReps, s.actualWeight, sp.exercise(s.exerciseId)?.loadType)}`}
               </Badge>
             </div>

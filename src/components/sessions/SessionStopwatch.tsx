@@ -28,7 +28,7 @@ export function SessionStopwatch({ ms, running, onStart, onPause, onReset }: Ses
           <p className="font-mono text-5xl font-bold tabular-nums text-primary">{countdown.remaining}</p>
         </div>
         <div className="flex items-center gap-3">
-          <Button variant="default" className="h-14 min-w-28 text-lg" onClick={countdown.skip}>
+          <Button variant="default" className="h-14 min-w-28 text-lg active:scale-95" onClick={countdown.skip}>
             <Play className="size-5" />
             Go now
           </Button>
@@ -45,18 +45,18 @@ export function SessionStopwatch({ ms, running, onStart, onPause, onReset }: Ses
 
   return (
     <div className="flex flex-col items-center gap-3">
-      <div className="font-mono text-3xl font-bold tabular-nums text-foreground">
+      <div className="font-mono text-3xl font-bold tabular-nums tracking-[-0.02em] text-foreground">
         {String(minutes).padStart(2, "0")}:{String(seconds).padStart(2, "0")}.
         {String(centiseconds).padStart(2, "0")}
       </div>
       <div className="flex items-center gap-3">
         {running ? (
-          <Button variant="outline" className="h-14 min-w-28 text-lg" onClick={onPause}>
+          <Button variant="outline" className="h-14 min-w-28 text-lg active:scale-95" onClick={onPause}>
             <Pause className="size-5" />
             Pause
           </Button>
         ) : (
-          <Button variant="default" className="h-14 min-w-28 text-lg" onClick={handleStart}>
+          <Button variant="default" className="h-14 min-w-28 text-lg active:scale-95" onClick={handleStart}>
             <Play className="size-5" />
             Start
           </Button>

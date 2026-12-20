@@ -4,6 +4,11 @@ What changed in each release of Baked & Shredded, written for the person using i
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-12-20
+
+### Changed
+- A live session on Train is easier to read mid-set: sets done, End and the rest timer stay pinned at the top as a slim bar, target reps and load show as large numbers, and Confirm sits pinned just above the bottom nav where your thumb is. Adjust moved next to Confirm as an icon button. Done sets are dimmed, and buttons give a small press response.
+
 ## [1.17.0] - 2026-12-20
 
 ### Added
@@ -212,7 +217,8 @@ Back up before updating: this version converts your data once (see Settings → 
 
 First versioned release.
 
-[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.17.0...HEAD
+[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.18.0...HEAD
+[1.18.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.17.0...v1.18.0
 [1.17.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.16.0...v1.17.0
 [1.16.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.14.1...v1.15.0
