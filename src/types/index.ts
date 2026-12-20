@@ -134,6 +134,8 @@ export interface UserPreferences {
   /** Equipment tags (lib/equipment.ts). Free text before DB v6. */
   availableEquipment: string[];
   restTimerSeconds: number;
+  /** Rest before a Set of a different Exercise (rotating, super-setting). Missing before 1.13. */
+  switchRestSeconds: number;
   weeklyFrequencyGoal: number;
   /** Warm-up of every Session Plan. undefined = the default (Rope Skipping, if in the library), null = none. */
   warmupExerciseId?: number | null;

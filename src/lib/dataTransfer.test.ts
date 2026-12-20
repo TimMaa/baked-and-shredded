@@ -76,6 +76,7 @@ describe("importData", () => {
     expect((await db.getUserPreferences()).availableEquipment).toEqual(["dumbbell", "bench"]);
     expect((await db.getAllExercises())[0].equipment).toBeNull(); // untagged stays untagged
     expect((await db.getUserPreferences()).weightKits).toEqual([]); // older backup without Weight kits
+    expect((await db.getUserPreferences()).switchRestSeconds).toBe(30); // … or a switch rest
   });
 
   it("restores Weight kits", async () => {

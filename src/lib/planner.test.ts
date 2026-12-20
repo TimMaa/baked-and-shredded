@@ -27,7 +27,7 @@ const exercises = [
 ];
 
 const prefs: UserPreferences = {
-  id: 1, availableEquipment: ["dumbbell", "resistance band"], restTimerSeconds: 90, weeklyFrequencyGoal: 3,
+  id: 1, availableEquipment: ["dumbbell", "resistance band"], restTimerSeconds: 90, switchRestSeconds: 30, weeklyFrequencyGoal: 3,
   targetMinutes: 30, anchorExerciseIds: [2, 3, 4, 5],
 };
 

@@ -151,6 +151,19 @@ export function SettingsPage() {
               {[30, 45, 60, 90, 120, 180].map((s) => <option key={s} value={s}>{s < 60 ? `${s} s` : `${s / 60} min`}</option>)}
             </select>
           </label>
+          <label className="flex items-center justify-between gap-3 text-sm">
+            <span>
+              Rest when switching exercise
+              <span className="block text-xs text-muted-foreground">Before a set of a different exercise, e.g. when rotating</span>
+            </span>
+            <select
+              className="rounded-md border bg-background px-2 py-1.5 text-sm"
+              value={prefs?.switchRestSeconds ?? 30}
+              onChange={(e) => savePrefs({ switchRestSeconds: Number(e.target.value) })}
+            >
+              {[0, 15, 30, 45, 60, 90].map((s) => <option key={s} value={s}>{s === 0 ? "None" : s < 60 ? `${s} s` : `${s / 60} min`}</option>)}
+            </select>
+          </label>
           <div className="space-y-2">
             <p className="text-sm">Anchors</p>
             <p className="text-xs text-muted-foreground">

@@ -4,6 +4,16 @@ What changed in each release of Baked & Shredded, written for the person using i
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-20
+
+### Added
+- Rest depends on what's next: the full rest before another set of the same exercise, and a shorter one (30 s by default, set in Settings) when you switch, for example when rotating between exercises. Right after confirming a set, the Rest card shows the remaining exercises so you can pick the next one, and the rest adjusts.
+- The plan shows its focus: the muscle groups today's rotating exercises work.
+- A timed exercise gives you 5 seconds to get into position before the stopwatch starts, with a beep and a buzz on go. "Go now" starts at once, and resuming after a pause starts straight away.
+
+### Fixed
+- The end of the rest also beeps, for phones where vibration doesn't come through.
+
 ## [1.12.0] - 2026-12-20
 
 ### Added
@@ -163,7 +173,8 @@ Back up before updating: this version converts your data once (see Settings → 
 
 First versioned release.
 
-[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.12.0...HEAD
+[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.13.0...HEAD
+[1.13.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.11.1...v1.12.0
 [1.11.1]: https://github.com/TimMaa/baked-and-shredded/compare/v1.11.0...v1.11.1
 [1.11.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.10.0...v1.11.0

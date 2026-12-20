@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { SessionStopwatch, formatStopwatchTime } from "@/components/sessions/SessionStopwatch";
 import * as db from "@/lib/db";
-import { calendarDaysAgo } from "@/lib/utils";
+import { calendarDaysAgo, cn } from "@/lib/utils";
 import { formatLoad, formatSet, weightsFor } from "@/lib/load";
 import { SetAdjuster } from "@/components/sessions/SetAdjuster";
 import type { Workout, WorkoutExercise, Exercise, LoadType } from "@/types";
@@ -132,11 +132,21 @@ export function ExecutePage() {
   const rest = useRestTimer();
   useWakeLock(!!sessionId); // the screen stays on during a Session
 
+  const fullRest = sp.ctx?.data.prefs.restTimerSeconds ?? 90;
+  const switchRest = sp.ctx?.data.prefs.switchRestSeconds ?? 30;
+  /** The Workout Exercise of the Set just logged: resting for another Set of it takes the full rest, anything else the switch rest. */
+  const [restingFrom, setRestingFrom] = useState<number | null>(null);
+  const restFor = (workoutExerciseId: number) => (workoutExerciseId === restingFrom ? fullRest : switchRest);
+
   /** After logging a Set: close the panels and start resting, unless that was the last Set. */
   const afterSet = () => {
     setShowDeviation(false);
     setShowExercisePicker(false);
-    if (completedSets.length + 1 < totalSetsPlanned) rest.start(sp.ctx?.data.prefs.restTimerSeconds ?? 90);
+    if (completedSets.length + 1 >= totalSetsPlanned) return;
+    // Auto-advance stays on this Exercise while it has Sets left (computeNextSet).
+    const current = remainingExercises.find((ep) => ep.workoutExerciseId === activeSet!.workoutExerciseId);
+    setRestingFrom(activeSet!.workoutExerciseId);
+    rest.start(current && current.completedSets + 1 < current.totalSets ? fullRest : switchRest);
   };
 
   const handleConfirmExpected = async () => {
@@ -168,9 +178,11 @@ export function ExecutePage() {
     await loadWorkouts();
   };
 
+  /** Picking the next Exercise, also while resting: the rest becomes the full or the switch rest. */
   const handleSwitchExercise = (workoutExerciseId: number) => {
     selectNextSet(workoutExerciseId);
     setShowExercisePicker(false);
+    if (rest.remaining > 0) rest.setLength(restFor(workoutExerciseId));
   };
 
   // Loading / resuming state
@@ -297,6 +309,26 @@ export function ExecutePage() {
               <Button variant="secondary" className="h-12" onClick={rest.skip}>Skip</Button>
             </div>
           </CardContent>
+          {remainingExercises.length > 1 && (
+            <CardContent className="space-y-1.5 pb-3">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">Next</p>
+              <div className="flex flex-wrap gap-2">
+                {remainingExercises.map((ep) => (
+                  <button
+                    key={ep.workoutExerciseId}
+                    aria-pressed={ep.workoutExerciseId === activeSet?.workoutExerciseId}
+                    onClick={() => handleSwitchExercise(ep.workoutExerciseId)}
+                    className={cn(
+                      "rounded-full border px-3 py-1.5 text-sm font-medium",
+                      ep.workoutExerciseId === activeSet?.workoutExerciseId ? "border-primary bg-primary text-primary-foreground" : "bg-background",
+                    )}
+                  >
+                    {ep.exerciseName} ({ep.completedSets}/{ep.totalSets})
+                  </button>
+                ))}
+              </div>
+            </CardContent>
+          )}
         </Card>
       )}
 

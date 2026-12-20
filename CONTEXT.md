@@ -30,6 +30,9 @@ The Exercise that always opens a Session Plan, chosen in Settings (default Rope 
 **Anchor**:
 An Exercise from the user's Anchor pool (4 by default, 3–6), meant to get progressively heavier. Every Session Plan has 2 Anchors, the least recently done from the pool, so with 4 they alternate in pairs (AB, CD, AB …). That's intended. The pool changes only when the user edits it. After 3 Sessions without progress, the app suggests a swap.
 
+**Focus** (of a Session Plan):
+The muscle groups the Rotating Exercises mainly work, shown on the plan. They are the freshest muscles, since rotation picks for them.
+
 **Rotating Exercise**:
 Any other Exercise in a Session Plan. Chosen by the freshest muscles (counting the planned Warm-up and Anchors as already done), none from the last 2 Sessions, least recently done first (never-done Exercises included). Pool Anchors are never picked for rotation. An Exercise marked "don't suggest" is never picked, but can still be added by hand or used in Workouts.
 
@@ -89,7 +92,7 @@ A Set whose actual reps/weight was explicitly entered because it differed from t
 _Avoid_: miss, failure (a Deviation can be exceeding the target, not just falling short)
 
 **Rest**:
-The countdown between Sets during a Session. It starts by itself after each logged Set except the last, at the rest time from Settings (90 s by default), and can be lengthened, shortened or skipped. It vibrates at zero and isn't stored. While a Session is active the screen stays on.
+The countdown between Sets during a Session. It starts by itself after each logged Set except the last, and can be lengthened, shortened or skipped. Its length depends on what comes next: the rest time (90 s by default) before another Set of the same Exercise, the shorter *switch rest* (30 s by default) before a Set of a different one, as when rotating Exercises. The next Exercise can be picked on the Rest card right after confirming; picking changes the length, still counted from the confirm. It beeps and vibrates at zero and isn't stored. While a Session is active the screen stays on.
 
 **Completion Rate**:
 Of a Session's planned sets, the percentage actually logged (`setsCompleted / totalSetsPlanned`). Measures how much of the plan you did.

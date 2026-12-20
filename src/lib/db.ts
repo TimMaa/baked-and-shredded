@@ -537,6 +537,7 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   id: 1,
   availableEquipment: [],
   restTimerSeconds: 90,
+  switchRestSeconds: 30,
   weeklyFrequencyGoal: 3,
   targetMinutes: 30,
 };
