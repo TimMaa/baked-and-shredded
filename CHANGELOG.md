@@ -4,6 +4,14 @@ What changed in each release of Baked & Shredded, written for the person using i
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-12-20
+
+### Added
+- "How was it?" after an exercise's last set: Too easy, Right or Too hard. One tap, or skip it.
+- Targets now adapt both ways. Too easy, or hitting the target twice, moves up one step; too hard, or missing twice, moves down one step. For weights, reps climb from 8 to 12 first, then the weight goes up to the next one your dumbbells can make and reps go back to 8.
+- After a week or more without training, the plan restarts at 80% of your targets, then 90%, then your usual.
+- Today's plan marks every target that changed with ↑ or ↓, why, and what it was.
+
 ## [1.13.0] - 2026-12-20
 
 ### Added
@@ -173,7 +181,8 @@ Back up before updating: this version converts your data once (see Settings → 
 
 First versioned release.
 
-[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.13.0...HEAD
+[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.14.0...HEAD
+[1.14.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.11.1...v1.12.0
 [1.11.1]: https://github.com/TimMaa/baked-and-shredded/compare/v1.11.0...v1.11.1

@@ -1,7 +1,7 @@
-import type { Activity, Exercise, Readiness, Session, SessionSet, TargetUnit, UserPreferences } from "@/types";
+import type { Activity, Exercise, Feedback, Readiness, Session, SessionSet, TargetUnit, UserPreferences } from "@/types";
 import { computeRecovery, statusForLoad, type MuscleRecovery, type RecoveryStatus } from "@/lib/recovery";
 import { computeProgression } from "@/lib/progression";
-import { buildableWeight, DEFAULT_BAND_LEVEL, effectiveWeight, unitForLoadType, weightsFor } from "@/lib/load";
+import { buildableWeight, DEFAULT_BAND_LEVEL, effectiveWeight, formatSet, unitForLoadType, weightsFor } from "@/lib/load";
 import { canDoWith } from "@/lib/equipment";
 import { getMuscleGroupLabel } from "@/lib/muscleGroups";
 
@@ -16,6 +16,8 @@ export interface PlanItem {
   targetReps: number;
   targetWeight: number | null;
   targetUnit: TargetUnit;
+  /** Why the targets differ from last time; missing when they're the same (or in older drafts). */
+  change?: { kind: "up" | "down" | "comeback"; reason: string };
 }
 
 export interface SessionPlan {
@@ -56,9 +58,23 @@ interface Performance {
   sessionId: number;
   /** Rough days are kept out of targets and plateaus (held back on purpose); fresh days out of the Set count. */
   readiness: Readiness | null;
+  feedback: Feedback | null;
   date: string;
   sets: SessionSet[];
 }
+
+/** Back after a break: no Session for COMEBACK_DAYS+. `sessionsSince` counts the Sessions done since (0-2). */
+export interface Comeback {
+  days: number;
+  sessionsSince: number;
+  /** completedAt of the last Session before the break. */
+  before: string;
+}
+
+export const COMEBACK_DAYS = 7;
+/** Share of the targets from before the break, by Sessions done since: 80%, 90%, then back to the old targets. */
+export const COMEBACK_RAMP = [0.8, 0.9, 1];
+const DAY_MS = 86_400_000;
 
 /** Everything the planner derives from the data once: history per Exercise, recovery, time per Set. */
 export interface PlanContext {
@@ -72,6 +88,7 @@ export interface PlanContext {
   secondsPerSet: number;
   warmupId: number | null;
   poolIds: number[];
+  comeback: Comeback | null;
 }
 
 export function planContext(data: PlanData): PlanContext {
@@ -81,6 +98,7 @@ export function planContext(data: PlanData): PlanContext {
     .sort((a, b) => b.completedAt!.localeCompare(a.completedAt!));
   const order = new Map(completed.map((s, i) => [s.id!, i]));
   const readinessOf = new Map(completed.map((s) => [s.id!, s.readiness ?? null]));
+  const sessionOf = new Map(completed.map((s) => [s.id!, s]));
 
   const history = new Map<number, Performance[]>();
   for (const set of data.sets) {
@@ -88,7 +106,10 @@ export function planContext(data: PlanData): PlanContext {
     if (i === undefined) continue;
     const perfs = history.get(set.exerciseId) ?? [];
     let perf = perfs.find((p) => p.sessionId === set.sessionId);
-    if (!perf) perfs.push((perf = { sessionId: set.sessionId, readiness: readinessOf.get(set.sessionId), date: completed[i].completedAt!, sets: [] }));
+    if (!perf) {
+      const feedback = sessionOf.get(set.sessionId)!.feedback?.[set.exerciseId] ?? null;
+      perfs.push((perf = { sessionId: set.sessionId, readiness: readinessOf.get(set.sessionId), feedback, date: completed[i].completedAt!, sets: [] }));
+    }
     perf.sets.push(set);
     history.set(set.exerciseId, perfs);
   }
@@ -116,7 +137,27 @@ export function planContext(data: PlanData): PlanContext {
     secondsPerSet: secondsPerSet(completed, data.sets),
     warmupId,
     poolIds: (data.prefs.anchorExerciseIds ?? []).filter((id) => usable(id) !== null && id !== warmupId),
+    comeback: findComeback(now, completed),
   };
+}
+
+/** A break of COMEBACK_DAYS+ between Sessions (or until now) within the last COMEBACK_RAMP.length - 1 Sessions. */
+export function findComeback(now: number, completed: Session[]): Comeback | null {
+  const times = [now, ...completed.map((s) => new Date(s.completedAt!).getTime())];
+  for (let k = 0; k < COMEBACK_RAMP.length && k + 1 < times.length; k++) {
+    const gap = times[k] - times[k + 1];
+    if (gap >= COMEBACK_DAYS * DAY_MS) return { days: Math.floor(gap / DAY_MS), sessionsSince: k, before: completed[k].completedAt! };
+  }
+  return null;
+}
+
+/** Targets scaled for a comeback: weights snapped down to what can be made, reps and seconds rounded. Bands stay. */
+function scaleTarget(unit: TargetUnit, reps: number, weight: number | null, factor: number, weights: number[] | null) {
+  if (factor >= 1 || unit === "band") return { reps, weight };
+  if (unit === "s") return { reps, weight: weight == null ? weight : Math.max(5, Math.round((weight * factor) / 5) * 5) };
+  if (weight == null || weight <= 0) return { reps: Math.max(1, Math.round(reps * factor)), weight };
+  const scaled = weight * factor;
+  return { reps, weight: weights ? buildableWeight(scaled, weights) : Math.floor(scaled * 2) / 2 };
 }
 
 /**
@@ -182,13 +223,28 @@ export function planItem(ctx: PlanContext, exercise: Exercise, role: PlanRole, r
   let weight = last ? last.targetWeight : unit === "s" ? 30 : unit === "band" ? DEFAULT_BAND_LEVEL : null;
   const weights = unit === "kg" ? weightsFor(exercise, ctx.data.prefs.weightKits) : null;
   if (weights && weight != null && weight > 0) weight = buildableWeight(weight, weights);
-  if (last && readiness !== "rough" && !onlyRough) {
+  let change: PlanItem["change"];
+
+  // Back after a break: start from the targets before it, scaled down, and rebuild over the next Sessions.
+  const cb = ctx.comeback;
+  const beforeBreak = cb ? perfs.find((p) => p.date <= cb.before)?.sets.at(-1) : undefined;
+  if (cb && beforeBreak && last) {
+    const factor = COMEBACK_RAMP[cb.sessionsSince];
+    const base = weights && beforeBreak.targetWeight ? buildableWeight(beforeBreak.targetWeight, weights) : beforeBreak.targetWeight;
+    ({ reps, weight } = scaleTarget(unit, beforeBreak.targetReps, base, factor, weights));
+    change = {
+      kind: "comeback",
+      reason: factor < 1 ? `${Math.round(factor * 100)}% after ${cb.days} days off` : `back to your usual after ${cb.days} days off`,
+    };
+  } else if (last && readiness !== "rough" && !onlyRough) {
     const recent = perfs.slice(0, 5).map((p) => ({
       sessionDate: p.date,
+      feedback: p.feedback,
       sets: p.sets.map((s) => ({ setNumber: s.setNumber, actualReps: s.actualReps, actualWeight: s.actualWeight })),
     }));
     const suggestion = computeProgression(recent, reps, weight, unit, weights);
-    if (suggestion) {
+    if (suggestion && suggestion.direction !== "hold") {
+      change = { kind: suggestion.direction, reason: `${suggestion.reason} · was ${formatSet(unit, reps, weight, exercise.loadType)}` };
       reps = suggestion.suggestedReps;
       weight = suggestion.suggestedWeight;
     }
@@ -196,7 +252,8 @@ export function planItem(ctx: PlanContext, exercise: Exercise, role: PlanRole, r
   if (readiness === "rough") sets = Math.min(sets, ROUGH_SETS);
   if (readiness === "fresh" && role === "anchor") sets += 1;
   if (role === "warmup") sets = 1;
-  return { exerciseId: exercise.id!, role, sets, targetReps: reps, targetWeight: effectiveWeight(exercise.loadType, unit, weight), targetUnit: unit };
+  const item: PlanItem = { exerciseId: exercise.id!, role, sets, targetReps: reps, targetWeight: effectiveWeight(exercise.loadType, unit, weight), targetUnit: unit };
+  return change ? { ...item, change } : item;
 }
 
 function lastDone(ctx: PlanContext, id: number): string {

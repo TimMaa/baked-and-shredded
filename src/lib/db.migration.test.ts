@@ -104,3 +104,23 @@ it("v8 migration gives older Sessions no readiness", async () => {
   expect(await conn.get("sessions", 1)).toMatchObject({ readiness: null, setsCompleted: 3 });
   conn.close();
 });
+
+it("v9 migration gives older Sessions no feedback, and feedback can be given", async () => {
+  const v8 = await openDB(DB_NAME, 8, {
+    upgrade(db) {
+      for (const name of STORES.filter((s) => s !== "personalRecords")) db.createObjectStore(name, { keyPath: "id", autoIncrement: true });
+    },
+  });
+  await v8.add("sessions", { id: 1, workoutId: 1, totalSetsPlanned: 3, setsCompleted: 3, startedAt: "", completedAt: "", rpe: null, notes: null, readiness: null });
+  v8.close();
+
+  vi.resetModules();
+  const db = await import("./db");
+  const conn = await db.getDb();
+  expect(await conn.get("sessions", 1)).toMatchObject({ feedback: {}, readiness: null });
+  await db.setExerciseFeedback(1, 7, "hard");
+  await db.setExerciseFeedback(1, 8, "easy");
+  await db.setExerciseFeedback(1, 7, "right"); // tapping again replaces it
+  expect((await conn.get("sessions", 1))?.feedback).toEqual({ 7: "right", 8: "easy" });
+  conn.close();
+});

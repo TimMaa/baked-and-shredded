@@ -15,7 +15,7 @@ let nextId = 1;
 function session(hoursAgo: number, exerciseId: number, setCount: number) {
   const id = nextId++;
   const at = new Date(NOW - hoursAgo * H).toISOString();
-  const s: Session = { id, workoutId: 1, totalSetsPlanned: setCount, setsCompleted: setCount, startedAt: at, completedAt: at, rpe: null, notes: null, readiness: null };
+  const s: Session = { id, workoutId: 1, totalSetsPlanned: setCount, setsCompleted: setCount, startedAt: at, completedAt: at, rpe: null, notes: null, readiness: null, feedback: {} };
   const sets: SessionSet[] = Array.from({ length: setCount }, (_, i) => ({
     id: id * 100 + i, sessionId: id, workoutExerciseId: 1, exerciseId, setNumber: i + 1,
     targetReps: 10, targetWeight: 10, targetUnit: "kg", actualReps: 10, actualWeight: 10, status: "expected", completedAt: at,

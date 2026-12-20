@@ -1,4 +1,5 @@
 import { openDB, type IDBPDatabase } from "idb";
+import { FEEDBACK } from "@/types";
 import type {
   Exercise,
   Workout,
@@ -8,6 +9,7 @@ import type {
   Activity,
   UserPreferences,
   Readiness,
+  Feedback,
 } from "@/types";
 import { normalizeLoadData, planForLoadType } from "@/lib/load";
 import { normalizeEquipment, parseEquipmentText } from "@/lib/equipment";
@@ -49,7 +51,7 @@ interface BakedDB {
 }
 
 const DB_NAME = "baked-and-shredded";
-const DB_VERSION = 8;
+const DB_VERSION = 9;
 
 let dbPromise: Promise<IDBPDatabase<BakedDB>> | null = null;
 
@@ -177,6 +179,13 @@ export function getDb(): Promise<IDBPDatabase<BakedDB>> {
           // Readiness check-in: older Sessions have none. Reads stay tolerant for older backups.
           for (const s of await transaction.objectStore("sessions").getAll()) {
             if (s.readiness === undefined) await transaction.objectStore("sessions").put({ ...s, readiness: null });
+          }
+        }
+
+        if (oldVersion < 9) {
+          // Feedback per Exercise (too easy / right / too hard): older Sessions have none. Reads stay tolerant.
+          for (const s of await transaction.objectStore("sessions").getAll()) {
+            if (s.feedback === undefined) await transaction.objectStore("sessions").put({ ...s, feedback: {} });
           }
         }
       },
@@ -401,6 +410,7 @@ export async function createSession(
     startedAt: new Date().toISOString(),
     completedAt: null,
     readiness,
+    feedback: {},
   } as Session)) as number;
   return { status: "created", sessionId };
 }
@@ -460,6 +470,7 @@ export interface ExercisePerformance {
   sessionId: number;
   sessionDate: string;
   sets: SessionSet[];
+  feedback: Feedback | null;
 }
 
 /**
@@ -481,7 +492,7 @@ export async function getRecentPerformances(exerciseId: number, limit = 5): Prom
     const session = await db.get("sessions", sessionId);
     if (!session?.completedAt) continue;
     sessionSets.sort((a, b) => a.completedAt.localeCompare(b.completedAt));
-    performances.push({ sessionId, sessionDate: session.completedAt, sets: sessionSets });
+    performances.push({ sessionId, sessionDate: session.completedAt, sets: sessionSets, feedback: normalizeFeedback(session.feedback)[exerciseId] ?? null });
   }
   return performances
     .sort((a, b) => b.sessionDate.localeCompare(a.sessionDate))
@@ -489,6 +500,21 @@ export async function getRecentPerformances(exerciseId: number, limit = 5): Prom
 }
 
 // --- Active Session ---
+
+/** Feedback for an Exercise in a Session (one tap after its last Set); tapping again replaces it. */
+export async function setExerciseFeedback(sessionId: number, exerciseId: number, feedback: Feedback): Promise<void> {
+  const db = await getDb();
+  const tx = db.transaction("sessions", "readwrite");
+  const session = await tx.store.get(sessionId);
+  if (session) await tx.store.put({ ...session, feedback: { ...normalizeFeedback(session.feedback), [exerciseId]: feedback } });
+  await tx.done;
+}
+
+/** Feedback from storage or an older backup: unknown values dropped, missing means none. */
+export function normalizeFeedback(raw: unknown): Record<number, Feedback> {
+  if (!raw || typeof raw !== "object") return {};
+  return Object.fromEntries(Object.entries(raw).filter(([id, f]) => Number(id) > 0 && FEEDBACK.includes(f))) as Record<number, Feedback>;
+}
 
 export async function getActiveSession(): Promise<Session | undefined> {
   const db = await getDb();

@@ -39,6 +39,16 @@ Any other Exercise in a Session Plan. Chosen by the freshest muscles (counting t
 **Time per Set**:
 The median of (Session duration minus timed Sets' seconds) ÷ non-timed Sets over the last 10 completed Sessions, 95 s until there's history. Sizes a Session Plan to its target time (20, 30 or 45 min); a timed Warm-up counts with its own seconds.
 
+**Feedback** (per Exercise):
+One optional tap after an Exercise's last Set in a Session: too easy, right or too hard. Stored on the Session per Exercise (DB v9); older Sessions have none. It drives Adaptive targets (ADR 0007).
+_Avoid_: RPE (effort for the whole Session)
+
+**Adaptive targets**:
+The next targets of an Exercise, calculated from its Exercise history and Feedback whenever a plan is built; never stored (ADR 0007). One step up after hitting the target twice or "too easy"; one step down after "too hard" or missing twice; otherwise hold. A step for weighted Exercises moves reps within the **rep range** 8–12, then the weight to the next one the Weight kit can make, back at 8 reps. A Session Plan marks each changed target with ↑ or ↓, its reason and the previous target.
+
+**Comeback**:
+Back after 7+ days without any Session. Targets restart from those before the break at 80%, then 90%, then 100% over the next Sessions. Counted across all training, not per Exercise.
+
 **Plateau**:
 An Anchor whose last 3 Performances never beat its best before them (load first, then reps; seconds for timed). The plan card says so until the hint is dismissed or a new Performance is logged.
 

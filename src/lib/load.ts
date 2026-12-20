@@ -191,6 +191,11 @@ export function buildableWeight(kg: number, weights: number[]): number {
   return weights.filter((w) => w <= kg + 1e-9).at(-1) ?? kg;
 }
 
+/** The heaviest of `weights` below `kg`, or null at the bottom of the kit. */
+export function previousWeight(kg: number, weights: number[]): number | null {
+  return weights.filter((w) => w < kg - 1e-9).at(-1) ?? null;
+}
+
 /** The lightest of `weights` above `kg`, or null at the top of the kit. */
 export function nextWeight(kg: number, weights: number[]): number | null {
   return weights.find((w) => w > kg + 1e-9) ?? null;

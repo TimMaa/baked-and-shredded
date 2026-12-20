@@ -1,4 +1,4 @@
-import { getDb, isFrozen, normalizePreferences } from "@/lib/db";
+import { getDb, isFrozen, normalizeFeedback, normalizePreferences } from "@/lib/db";
 import { normalizeEquipment } from "@/lib/equipment";
 import { LOAD_TYPES, TARGET_UNITS, normalizeLoadData } from "@/lib/load";
 import { READINESS, type Exercise, type Workout, type WorkoutExercise, type Session, type SessionSet, type Activity, type UserPreferences } from "@/types";
@@ -160,7 +160,7 @@ export async function importData(file: File): Promise<{ success: boolean; messag
         await tx.objectStore("workoutExercises").put(item);
       }
       for (const item of payload.data.sessions) {
-        await tx.objectStore("sessions").put({ ...item, readiness: READINESS.includes(item.readiness) ? item.readiness : null });
+        await tx.objectStore("sessions").put({ ...item, readiness: READINESS.includes(item.readiness) ? item.readiness : null, feedback: normalizeFeedback(item.feedback) });
       }
       for (const item of payload.data.sessionSets) {
         await tx.objectStore("sessionSets").put(item);

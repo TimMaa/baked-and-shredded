@@ -43,7 +43,7 @@ src/
 
   pages/                Route-level components
     HomePage.tsx          Today (/): Session Plan (read-only), active/last session, week strip, Muscle Recovery, log Activity, backup reminder
-    ExecutePage.tsx       Train (/train): edit and start the Session Plan, or a saved Workout (ranked), live session, auto-advance, exercise switch, stopwatch, Rest (full or switch rest, pick next on the Rest card)
+    ExecutePage.tsx       Train (/train): edit and start the Session Plan, or a saved Workout (ranked), live session, auto-advance, exercise switch, stopwatch, Rest (full or switch rest, pick next on the Rest card), Feedback after an Exercise's last Set
     HistoryPage.tsx       Progress (/progress): PRs from Sets, sessions with drill-down, workout and deviation analytics
     ExerciseDrilldownPage.tsx Progress for one Exercise (/progress/exercise/:id)
     LibraryPage.tsx       Library (/library): tabs for ExercisesPage and WorkoutsPage (not routes of their own)
@@ -64,7 +64,7 @@ src/
     useWorkoutDetail.ts Single workout: exercises, add/remove/reorder/inline-edit params
     useWorkoutSession.ts Session state machine: start, resume, auto-advance, end
     useSessionAids.ts   Rest countdown after a Set (beep scheduled on the audio clock + vibration at zero, setLength() for the switch rest), useCountdown() (get-ready before a timed Set) and screen wake lock during a Session
-    usePreviousPerformance.ts "Last time" and progression hint from Exercise history
+    usePreviousPerformance.ts "Last time" and progression hint from Exercise history (only when today repeats last time's targets)
     useSessionPlan.ts   Today's Session Plan for Today and Train: draft, edits, Gemini reason, start as a Generated Workout
     useRecovery.ts      Muscle Recovery for Today (computeRecovery over stored data)
     useDashboard.ts     Today: active Session, last Session summary, week strip
@@ -76,7 +76,8 @@ src/
     db.ts               IndexedDB singleton via `idb`, versioned migrations in `upgrade`; an older open copy reloads when a newer version needs the DB (`blocking`), a blocked one says so (`blocked`). All CRUD, getActiveSession(), createSession() (refuses a second Active Session), getRecentPerformances() (Exercise history), soft-delete (archive) for Workouts/Exercises with history
     muscleGroups.ts     13 muscle groups, 25-point budget, rating utilities
     recovery.ts         computeRecovery(): per-muscle fatigue from Sets + Activities (decay model, thresholds)
-    planner.ts          Session Planner (ADR 0006): buildPlan(), alternatives(), repairPlan(), plateau(), time per Set, draft in localStorage
+    planner.ts          Session Planner (ADR 0006): buildPlan(), alternatives(), repairPlan(), plateau(), time per Set, comeback ramp, ↑/↓ change notes, draft in localStorage
+    progression.ts      Adaptive targets (ADR 0007): computeProgression() from recent Performances + Feedback, stepUp()/stepDown(), rep range 8-12
     recommendation.ts   rankWorkouts()/loadRankedWorkouts(): orders saved Workouts on Train (ADR 0003)
     load.ts             Load type: formatLoad()/formatSet() (the one place loads become text), band levels, normalizeLoadData() for the v5 migration and import (ADR 0004), Weight kits: weightsFor()/nextWeight()/buildableWeight() for weight steps
     equipment.ts        Equipment tags: normalizeEquipment() (lowercase singular, 'none' dropped), libraryEquipment(), canDoWith()
@@ -96,7 +97,7 @@ src/
 
 **Inline editing**: Workout exercise parameters (sets/reps/weight/unit) are editable in-place via pencil icon on WorkoutDetailPage.
 
-**Data model**: IndexedDB version 8, 7 stores — `exercises`, `workouts`, `workoutExercises` (indexes: byWorkout, byExercise), `sessions` (indexes: byWorkout, byStartedAt), `sessionSets` (indexes: bySession, byExercise), `activities` (index: byPerformedAt), and `userPreferences` (available equipment as tags, Weight kits). Exercise `equipment` is a tag list, `null` when untagged; Exercise `noSuggest` keeps it out of rotation. Session `readiness` (rough/normal/fresh, null for older Sessions and saved Workouts) shapes the plan (ADR 0006). Workout `generatedAt` marks a Generated Workout: check Workouts only through `isTemplate()`/`isFrozen()` in `db.ts`, never `archivedAt` directly (ADR 0006). Session Plan settings (warm-up, Anchor pool, target time) and the rest times (`restTimerSeconds`, `switchRestSeconds`) live in `userPreferences`. v6 dropped the never-written `personalRecords` store; older backups that carry it still import.
+**Data model**: IndexedDB version 9, 7 stores — `exercises`, `workouts`, `workoutExercises` (indexes: byWorkout, byExercise), `sessions` (indexes: byWorkout, byStartedAt), `sessionSets` (indexes: bySession, byExercise), `activities` (index: byPerformedAt), and `userPreferences` (available equipment as tags, Weight kits). Exercise `equipment` is a tag list, `null` when untagged; Exercise `noSuggest` keeps it out of rotation. Session `readiness` (rough/normal/fresh, null for older Sessions and saved Workouts) shapes the plan (ADR 0006). Session `feedback` (Exercise id → easy/right/hard, `{}` for older Sessions) drives Adaptive targets, which are derived from history and never stored (ADR 0007). Workout `generatedAt` marks a Generated Workout: check Workouts only through `isTemplate()`/`isFrozen()` in `db.ts`, never `archivedAt` directly (ADR 0006). Session Plan settings (warm-up, Anchor pool, target time) and the rest times (`restTimerSeconds`, `switchRestSeconds`) live in `userPreferences`. v6 dropped the never-written `personalRecords` store; older backups that carry it still import.
 
 **Routing**: React Router DOM v7, classic `BrowserRouter` + `Routes` + `Route`. No data routers, no loaders, no code splitting.
 
@@ -136,7 +137,7 @@ OxLint (not ESLint). Config in `.oxlintrc.json`. No formatter, no pre-commit hoo
 
 ## Testing
 
-Vitest: IndexedDB logic (`db.test.ts`, `db.migration.test.ts`, `dataTransfer.test.ts`) and pure logic (`load`, `equipment`, `planner`, `recovery`, `recommendation`, `utils`, progression in `hooks/usePreviousPerformance.test.ts`). Config in `vitest.config.ts`. This isn't a blanket "write tests" mandate, just infrastructure for testing IndexedDB logic against `fake-indexeddb` when a seam calls for it.
+Vitest: IndexedDB logic (`db.test.ts`, `db.migration.test.ts`, `dataTransfer.test.ts`) and pure logic (`load`, `equipment`, `planner`, `recovery`, `recommendation`, `utils`, `progression` via `hooks/usePreviousPerformance.test.ts`). Config in `vitest.config.ts`. This isn't a blanket "write tests" mandate, just infrastructure for testing IndexedDB logic against `fake-indexeddb` when a seam calls for it.
 
 ## PWA
 

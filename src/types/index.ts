@@ -57,10 +57,16 @@ export interface Session {
   notes: string | null;
   /** How you felt before a planned Session; null for older Sessions and saved Workouts. */
   readiness: Readiness | null;
+  /** Feedback per Exercise id, given after its last Set. Missing before DB v9. */
+  feedback: Record<number, Feedback>;
 }
 
 export const READINESS = ["rough", "normal", "fresh"] as const;
 export type Readiness = (typeof READINESS)[number];
+
+/** How an Exercise felt in a Session: too easy, right, too hard. */
+export const FEEDBACK = ["easy", "right", "hard"] as const;
+export type Feedback = (typeof FEEDBACK)[number];
 
 export interface SessionSet {
   id?: number;

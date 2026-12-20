@@ -101,6 +101,15 @@ describe("importData", () => {
 
     expect(result.success).toBe(true);
     expect((await db.getAllSessions()).map((s) => s.readiness)).toEqual([null, "rough", null]);
+    expect((await db.getAllSessions()).map((s) => s.feedback)).toEqual([{}, {}, {}]); // older backup without feedback
+  });
+
+  it("restores feedback, dropping values the app doesn't know", async () => {
+    const base = { workoutId: 1, totalSetsPlanned: 3, setsCompleted: 3, startedAt: "", completedAt: "", rpe: null, notes: null, readiness: null };
+    const result = await transfer.importData(exportFile({ ...validData, sessions: [{ id: 1, ...base, feedback: { 2: "hard", 3: "meh", x: "easy" } }] }));
+
+    expect(result.success).toBe(true);
+    expect((await db.getAllSessions())[0].feedback).toEqual({ 2: "hard" });
   });
 
   it("rejects a file with a unit the app doesn't know", async () => {

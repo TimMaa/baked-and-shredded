@@ -29,9 +29,11 @@ export function usePreviousPerformance(
     (async () => {
       setLoading(true);
       // A Set's unit is fixed when logged (ADR 0004): only compare against Sets in today's unit.
-      const recentPerformances: PreviousPerformance[] = (await db.getRecentPerformances(exerciseId, 20))
+      const history = await db.getRecentPerformances(exerciseId, 20);
+      const recentPerformances: PreviousPerformance[] = history
         .map((p) => ({
           sessionDate: p.sessionDate,
+          feedback: p.feedback,
           sets: p.sets
             .filter((s) => s.targetUnit === targetUnit)
             .map((s) => ({ setNumber: s.setNumber, actualReps: s.actualReps, actualWeight: s.actualWeight })),
@@ -41,7 +43,10 @@ export function usePreviousPerformance(
       if (cancelled) return;
 
       setPrevious(recentPerformances[0] ?? null);
-      setSuggestion(computeProgression(recentPerformances, targetReps, targetWeight, targetUnit, weights));
+      // Only when today repeats last time's targets: a changed target (e.g. from the Session Plan) already applied it.
+      const lastTargets = history[0]?.sets.at(-1);
+      const repeat = !lastTargets || (lastTargets.targetReps === targetReps && lastTargets.targetWeight === targetWeight);
+      setSuggestion(repeat ? computeProgression(recentPerformances, targetReps, targetWeight, targetUnit, weights) : null);
       setLoading(false);
     })();
 

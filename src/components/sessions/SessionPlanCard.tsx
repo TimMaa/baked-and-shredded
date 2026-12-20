@@ -10,7 +10,7 @@ import { formatSet } from "@/lib/load";
 import { getMuscleGroupLabel } from "@/lib/muscleGroups";
 import * as gemini from "@/lib/gemini";
 import { cn } from "@/lib/utils";
-import { Loader2, RefreshCw, Shuffle, Sparkles, Trash2, Ban, TrendingUp, X } from "lucide-react";
+import { Loader2, RefreshCw, Shuffle, Sparkles, Trash2, Ban, TrendingUp, X, ArrowUp, ArrowDown, RotateCcw } from "lucide-react";
 
 const ROLE_LABEL = { warmup: "Warm-up", anchor: "Anchor", rotating: "" } as const;
 
@@ -60,6 +60,12 @@ function ItemRow({ sp, item, index, editable }: { sp: SessionPlanState; item: Pl
           {item.sets} × {formatSet(item.targetUnit, item.targetReps, item.targetWeight, e?.loadType)}
         </span>
       </button>
+      {item.change && (
+        <p className="mt-0.5 flex items-center justify-end gap-1 text-xs text-muted-foreground">
+          {item.change.kind === "up" ? <ArrowUp className="size-3 text-success" /> : item.change.kind === "down" ? <ArrowDown className="size-3 text-warning" /> : <RotateCcw className="size-3" />}
+          {item.change.reason}
+        </p>
+      )}
       {fatigued.length > 0 && (
         <p className="mt-0.5 text-xs text-warning">
           {fatigued.map(getMuscleGroupLabel).join(", ")} still fatigued.{editable && " Tap to swap it for another Anchor."}

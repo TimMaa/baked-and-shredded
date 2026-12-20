@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildPlan, clearDraft, plateau, planContext, planItem, readDraft, repairPlan, saveDraft, secondsPerSet, type PlanData } from "./planner";
-import type { Exercise, Session, SessionSet, UserPreferences } from "@/types";
+import type { Feedback, Exercise, Session, SessionSet, UserPreferences } from "@/types";
 
 const NOW = Date.parse("2026-12-13T12:00:00Z");
 const DAY = 86400000;
@@ -42,10 +42,13 @@ function session(id: number, daysAgo: number, exerciseIds: number[]): { session:
     })),
   );
   return {
-    session: { id, workoutId: 1, totalSetsPlanned: sets.length, setsCompleted: sets.length, startedAt: iso(end - sets.length * 60000), completedAt: iso(end), rpe: null, notes: null, readiness: null },
+    session: { id, workoutId: 1, totalSetsPlanned: sets.length, setsCompleted: sets.length, startedAt: iso(end - sets.length * 60000), completedAt: iso(end), rpe: null, notes: null, readiness: null, feedback: {} },
     sets,
   };
 }
+
+/** Warm-up-only Sessions 1 and 4 days ago: keep older histories from counting as a comeback after a break. */
+const recentWarmups = () => [session(90, 1, [1]), session(91, 4, [1])];
 
 function data(history: ReturnType<typeof session>[], more: Partial<PlanData> = {}): PlanData {
   return { exercises, sessions: history.map((h) => h.session), sets: history.flatMap((h) => h.sets), activities: [], prefs, now: NOW, ...more };
@@ -98,23 +101,27 @@ describe("buildPlan", () => {
   });
 
   it("takes targets from the last logged Session and progresses them", () => {
-    // Goblet Squat hit 10 × 10 kg twice: try 11 kg.
-    const ctx = planContext(data([session(1, 10, [2]), session(2, 8, [2])]));
-    expect(planItem(ctx, exercises[1], "anchor")).toMatchObject({ sets: 3, targetReps: 10, targetWeight: 11, targetUnit: "kg" });
+    // Goblet Squat hit 10 × 10 kg twice: one more rep (8-12 range first).
+    const ctx = planContext(data([session(1, 10, [2]), session(2, 8, [2]), ...recentWarmups()]));
+    expect(planItem(ctx, exercises[1], "anchor")).toMatchObject({
+      sets: 3, targetReps: 11, targetWeight: 10, targetUnit: "kg", change: { kind: "up", reason: "hit it twice · was 10 reps @ 10 kg" },
+    });
     // Never done: defaults by load type.
     expect(planItem(ctx, exercises[6], "rotating")).toMatchObject({ sets: 3, targetReps: 10, targetWeight: 3, targetUnit: "band" });
     expect(planItem(ctx, exercises[0], "warmup")).toMatchObject({ sets: 1, targetReps: 1, targetWeight: 30, targetUnit: "s" });
   });
 
-  it("steps up to the next weight the Weight kit can make", () => {
+  it("at the top of the rep range, steps up to the next weight the Weight kit can make", () => {
     const weightKits = [{ equipment: "dumbbell", handle: 2.5, plates: [1.25], fixed: [] }];
-    const ctx = planContext(data([session(1, 10, [2]), session(2, 8, [2])], { prefs: { ...prefs, weightKits } }));
-    expect(planItem(ctx, exercises[1], "anchor")).toMatchObject({ targetWeight: 12.5 });
+    const h = [session(1, 10, [2]), session(2, 8, [2])];
+    for (const x of h) for (const set of x.sets) Object.assign(set, { targetReps: 12, actualReps: 12 });
+    const ctx = planContext(data([...h, ...recentWarmups()], { prefs: { ...prefs, weightKits } }));
+    expect(planItem(ctx, exercises[1], "anchor")).toMatchObject({ targetReps: 8, targetWeight: 12.5 });
   });
 });
 
 describe("readiness", () => {
-  const twice = () => [session(1, 10, [2]), session(2, 8, [2])]; // Goblet Squat hit 10 × 10 kg twice
+  const twice = () => [session(1, 10, [2]), session(2, 8, [2]), ...recentWarmups()]; // Goblet Squat hit 10 × 10 kg twice
   const marked = (h: ReturnType<typeof session>[], readiness: Session["readiness"]) => h.map((x) => ({ ...x, session: { ...x.session, readiness } }));
 
   it("rough: shorter plan, at most 2 Sets, targets held", () => {
@@ -130,7 +137,7 @@ describe("readiness", () => {
 
   it("fresh: one more Set on an Anchor that doesn't carry over", () => {
     const ctx = planContext(data(twice()));
-    expect(planItem(ctx, exercises[1], "anchor", "fresh")).toMatchObject({ sets: 4, targetWeight: 11 });
+    expect(planItem(ctx, exercises[1], "anchor", "fresh")).toMatchObject({ sets: 4, targetReps: 11 });
     expect(planItem(ctx, exercises[1], "rotating", "fresh")).toMatchObject({ sets: 3 });
     // After a fresh day with 4 Sets, a normal plan goes back to 3.
     const fresh = session(3, 5, [2]);
@@ -144,7 +151,7 @@ describe("readiness", () => {
     const rough = marked([session(3, 6, [2]), session(4, 4, [2])], "rough");
     for (const r of rough) for (const s of r.sets) s.actualReps = 6;
     const ctx = planContext(data([...twice(), ...rough]));
-    expect(planItem(ctx, exercises[1], "anchor")).toMatchObject({ targetWeight: 11 });
+    expect(planItem(ctx, exercises[1], "anchor")).toMatchObject({ targetReps: 11 });
     const h = [session(1, 20, [2]), session(2, 15, [2]), session(3, 10, [2]), ...marked([session(4, 5, [2])], "rough")];
     expect(plateau(planContext(data(h)), 2)).toBeNull(); // only 3 counted Sessions
   });
@@ -152,7 +159,39 @@ describe("readiness", () => {
   it("an Exercise done only on rough days keeps its last targets", () => {
     const only = marked([session(1, 10, [2]), session(2, 8, [2])], "rough");
     for (const r of only) r.sets.pop(); // capped at 2 Sets on rough days
-    expect(planItem(planContext(data(only)), exercises[1], "anchor")).toMatchObject({ sets: 3, targetReps: 10, targetWeight: 10 });
+    expect(planItem(planContext(data([...only, ...recentWarmups()])), exercises[1], "anchor")).toMatchObject({ sets: 3, targetReps: 10, targetWeight: 10 });
+  });
+});
+
+describe("feedback and comeback", () => {
+  const withFeedback = (h: ReturnType<typeof session>, feedback: Feedback) => ({ ...h, session: { ...h.session, feedback: { 2: feedback } } });
+
+  it("too hard last time steps the plan down, too easy steps it up after one Session", () => {
+    const hard = planContext(data([session(1, 5, [2]), withFeedback(session(2, 3, [2]), "hard"), session(3, 1, [1])]));
+    expect(planItem(hard, exercises[1], "anchor")).toMatchObject({ targetReps: 9, change: { kind: "down", reason: "too hard last time · was 10 reps @ 10 kg" } });
+    const easy = planContext(data([withFeedback(session(2, 3, [2]), "easy"), session(3, 1, [1])]));
+    expect(planItem(easy, exercises[1], "anchor")).toMatchObject({ targetReps: 11, change: { kind: "up" } });
+  });
+
+  it("after 7+ days off: 80%, then 90%, then the old targets, from the targets before the break", () => {
+    const before = () => [session(1, 30, [2]), session(2, 28, [2])]; // hit 10 × 10 kg twice, then a break
+    expect(planItem(planContext(data(before())), exercises[1], "anchor")).toMatchObject({
+      targetReps: 10, targetWeight: 8, change: { kind: "comeback", reason: "80% after 28 days off" },
+    });
+    const one = [...before(), session(3, 2, [2])];
+    for (const set of one[2].sets) Object.assign(set, { targetWeight: 8, actualWeight: 8 });
+    expect(planItem(planContext(data(one)), exercises[1], "anchor")).toMatchObject({ targetWeight: 9 });
+    const two = [...one, session(4, 1, [1])];
+    expect(planItem(planContext(data(two)), exercises[1], "anchor")).toMatchObject({ targetWeight: 10, change: { reason: "back to your usual after 26 days off" } });
+    const three = [...two, session(5, 0, [1])];
+    expect(planItem(planContext(data(three)), exercises[1], "anchor").change?.kind).not.toBe("comeback");
+  });
+
+  it("a comeback snaps weights down to what the Weight kit can make", () => {
+    const weightKits = [{ equipment: "dumbbell", handle: 2.5, plates: [1.25], fixed: [] }];
+    const h = [session(1, 30, [2])];
+    for (const set of h[0].sets) Object.assign(set, { targetWeight: 12.5, actualWeight: 12.5 });
+    expect(planItem(planContext(data(h, { prefs: { ...prefs, weightKits } })), exercises[1], "anchor").targetWeight).toBe(10);
   });
 });
 

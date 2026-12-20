@@ -22,8 +22,10 @@ import * as db from "@/lib/db";
 import { calendarDaysAgo, cn } from "@/lib/utils";
 import { formatLoad, formatSet, weightsFor } from "@/lib/load";
 import { SetAdjuster } from "@/components/sessions/SetAdjuster";
-import type { Workout, WorkoutExercise, Exercise, LoadType } from "@/types";
-import { Play, Square, Check, SlidersHorizontal, BarChart3, Shuffle, Sparkles, TrendingUp, Lightbulb, ChevronDown, ChevronUp } from "lucide-react";
+import { FEEDBACK, type Feedback, type Workout, type WorkoutExercise, type Exercise, type LoadType } from "@/types";
+import { Play, Square, Check, SlidersHorizontal, BarChart3, Shuffle, Sparkles, TrendingUp, Lightbulb, ChevronDown, ChevronUp, X } from "lucide-react";
+
+const FEEDBACK_LABEL: Record<Feedback, string> = { easy: "Too easy", right: "Right", hard: "Too hard" };
 
 interface WorkoutOption extends Workout {
   exercises: (WorkoutExercise & { exerciseName: string; exerciseTip: string | null; unilateral: boolean; loadType: LoadType })[];
@@ -138,13 +140,21 @@ export function ExecutePage() {
   const [restingFrom, setRestingFrom] = useState<number | null>(null);
   const restFor = (workoutExerciseId: number) => (workoutExerciseId === restingFrom ? fullRest : switchRest);
 
-  /** After logging a Set: close the panels and start resting, unless that was the last Set. */
+  /** The Exercise whose last Set was just logged: asks "too easy / right / too hard" until answered or the next one ends. */
+  const [feedbackFor, setFeedbackFor] = useState<{ exerciseId: number; name: string } | null>(null);
+  const giveFeedback = async (feedback: Feedback) => {
+    if (sessionId && feedbackFor) await db.setExerciseFeedback(sessionId, feedbackFor.exerciseId, feedback);
+    setFeedbackFor(null);
+  };
+
+  /** After logging a Set: close the panels, ask for feedback after an Exercise's last Set, and rest unless that was the last Set. */
   const afterSet = () => {
     setShowDeviation(false);
     setShowExercisePicker(false);
+    const current = remainingExercises.find((ep) => ep.workoutExerciseId === activeSet!.workoutExerciseId);
+    if (current && current.completedSets + 1 >= current.totalSets) setFeedbackFor({ exerciseId: activeSet!.exerciseId, name: activeSet!.exerciseName });
     if (completedSets.length + 1 >= totalSetsPlanned) return;
     // Auto-advance stays on this Exercise while it has Sets left (computeNextSet).
-    const current = remainingExercises.find((ep) => ep.workoutExerciseId === activeSet!.workoutExerciseId);
     setRestingFrom(activeSet!.workoutExerciseId);
     rest.start(current && current.completedSets + 1 < current.totalSets ? fullRest : switchRest);
   };
@@ -172,6 +182,7 @@ export function ExecutePage() {
     const discarded = completedSets.length === 0;
     await endSession();
     setShowEndConfirm(false);
+    setFeedbackFor(null);
     rest.skip();
     if (discarded) sp.keepDraft();
     await sp.reload(); // the next plan counts this Session
@@ -293,6 +304,26 @@ export function ExecutePage() {
           style={{ width: `${progressPct}%` }}
         />
       </div>
+
+      {feedbackFor && (
+        <Card>
+          <CardContent className="space-y-2 py-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-medium">How was {feedbackFor.name}?</p>
+              <button type="button" aria-label="Skip feedback" onClick={() => setFeedbackFor(null)} className="p-1 text-muted-foreground">
+                <X className="size-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {FEEDBACK.map((f) => (
+                <Button key={f} variant="outline" className="h-12" onClick={() => giveFeedback(f)}>
+                  {FEEDBACK_LABEL[f]}
+                </Button>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {rest.remaining > 0 && (
         <Card className="border-primary/40 bg-primary/5">
