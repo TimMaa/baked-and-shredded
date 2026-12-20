@@ -75,6 +75,15 @@ describe("importData", () => {
     expect(result.success).toBe(true);
     expect((await db.getUserPreferences()).availableEquipment).toEqual(["dumbbell", "bench"]);
     expect((await db.getAllExercises())[0].equipment).toBeNull(); // untagged stays untagged
+    expect((await db.getUserPreferences()).weightKits).toEqual([]); // older backup without Weight kits
+  });
+
+  it("restores Weight kits", async () => {
+    const weightKits = [{ equipment: "dumbbell", handle: 2.5, plates: [1.25, 2.5], fixed: [1, 2, 3] }];
+    const result = await transfer.importData(exportFile({ ...validData, userPreferences: [{ id: 1, availableEquipment: [], weightKits }] }));
+
+    expect(result.success).toBe(true);
+    expect((await db.getUserPreferences()).weightKits).toEqual(weightKits);
   });
 
   it("restores an older backup without generated Workouts or 'don't suggest' as templates and suggestible", async () => {

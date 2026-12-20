@@ -20,7 +20,7 @@ import {
 import { SessionStopwatch, formatStopwatchTime } from "@/components/sessions/SessionStopwatch";
 import * as db from "@/lib/db";
 import { calendarDaysAgo } from "@/lib/utils";
-import { formatLoad, formatSet } from "@/lib/load";
+import { formatLoad, formatSet, weightsFor } from "@/lib/load";
 import { SetAdjuster } from "@/components/sessions/SetAdjuster";
 import type { Workout, WorkoutExercise, Exercise, LoadType } from "@/types";
 import { Play, Square, Check, SlidersHorizontal, BarChart3, Shuffle, Sparkles, TrendingUp, Lightbulb, ChevronDown, ChevronUp } from "lucide-react";
@@ -57,7 +57,8 @@ export function ExecutePage() {
     activeSet?.exerciseId ?? null,
     activeSet?.targetReps ?? 0,
     activeSet?.targetWeight ?? null,
-    activeSet?.targetUnit ?? "kg"
+    activeSet?.targetUnit ?? "kg",
+    activeSet ? weightsFor(sp.exercise(activeSet.exerciseId), sp.ctx?.data.prefs.weightKits) : null
   );
   // A rough day holds targets on purpose: no "Try" hint.
   const suggestion = readiness === "rough" ? null : progression;

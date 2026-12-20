@@ -1,4 +1,5 @@
-import type { Exercise, LoadType, SessionSet, TargetUnit, WorkoutExercise } from "@/types";
+import type { Exercise, LoadType, SessionSet, TargetUnit, WeightKit, WorkoutExercise } from "@/types";
+import { normalizeEquipment } from "@/lib/equipment";
 
 /** Band resistance levels 1-5. For unit "band", a target/actual "weight" holds the level. */
 export const BAND_LEVELS = ["Extra light", "Light", "Medium", "Heavy", "Extra heavy"] as const;
@@ -133,4 +134,64 @@ export function normalizeLoadData(data: LoadData & { frozenWorkoutIds: Set<numbe
 /** The weight to plan and log with: bodyweight Exercises ignore any stored weight (e.g. old body-mass entries). */
 export function effectiveWeight(loadType: LoadType | undefined, unit: TargetUnit, weight: number | null): number | null {
   return loadType === "bodyweight" && unit === "kg" ? null : weight;
+}
+
+
+/** Heaviest weight a Weight kit is worked out to. */
+const MAX_KIT_KG = 200;
+
+/** Cleaned kg values: positive numbers, rounded to 10 g, de-duplicated, sorted. */
+function cleanKg(values: unknown): number[] {
+  if (!Array.isArray(values)) return [];
+  const kg = values.map(Number).filter((v) => Number.isFinite(v) && v > 0 && v <= MAX_KIT_KG).map((v) => Math.round(v * 100) / 100);
+  return [...new Set(kg)].sort((a, b) => a - b);
+}
+
+/** Weight kits from storage or an older backup: anything malformed is dropped. */
+export function normalizeWeightKits(raw: unknown): WeightKit[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((k) => {
+    if (!k || typeof k !== "object") return [];
+    const [equipment] = normalizeEquipment([k.equipment]);
+    const handle = Number(k.handle) > 0 ? cleanKg([k.handle])[0] ?? null : null;
+    return equipment ? [{ equipment, handle, plates: cleanKg(k.plates), fixed: cleanKg(k.fixed) }] : [];
+  });
+}
+
+/**
+ * Every weight a kit can make, sorted: its fixed weights, plus the handle with any plates loaded in pairs
+ * (one per end, never unevenly). Plates count as unlimited, up to MAX_KIT_KG.
+ */
+export function kitWeights(kit: WeightKit): number[] {
+  const out = [...kit.fixed];
+  if (kit.handle != null) {
+    // Per-end plate sums in units of 10 g that can be stacked from the plate sizes.
+    const plates = kit.plates.map((p) => Math.round(p * 100));
+    const maxSide = Math.floor(((MAX_KIT_KG - kit.handle) * 100) / 2);
+    const reachable = new Array<boolean>(Math.max(maxSide + 1, 1)).fill(false);
+    reachable[0] = true;
+    for (let i = 1; i <= maxSide; i++) reachable[i] = plates.some((p) => p <= i && reachable[i - p]);
+    reachable.forEach((ok, side) => { if (ok) out.push(Math.round(kit.handle! * 100 + 2 * side) / 100); });
+  }
+  return cleanKg(out);
+}
+
+/**
+ * The weights a weighted Exercise can use: those of the kits matching its Equipment tags. Untagged or empty tags use
+ * every kit (a weighted Exercise always needs some weight). null when no kit applies: progression keeps fixed steps.
+ */
+export function weightsFor(exercise: Pick<Exercise, "equipment"> | undefined, kits: WeightKit[] | undefined): number[] | null {
+  if (!exercise || !kits?.length) return null;
+  const matching = !exercise.equipment?.length ? kits : kits.filter((k) => exercise.equipment!.includes(k.equipment));
+  return matching.length ? cleanKg(matching.flatMap(kitWeights)) : null;
+}
+
+/** The heaviest of `weights` at most `kg` (7.5 for 8.5), or `kg` itself when it's below all of them. */
+export function buildableWeight(kg: number, weights: number[]): number {
+  return weights.filter((w) => w <= kg + 1e-9).at(-1) ?? kg;
+}
+
+/** The lightest of `weights` above `kg`, or null at the top of the kit. */
+export function nextWeight(kg: number, weights: number[]): number | null {
+  return weights.find((w) => w > kg + 1e-9) ?? null;
 }

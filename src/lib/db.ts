@@ -11,6 +11,7 @@ import type {
 } from "@/types";
 import { normalizeLoadData, planForLoadType } from "@/lib/load";
 import { normalizeEquipment, parseEquipmentText } from "@/lib/equipment";
+import { normalizeWeightKits } from "@/lib/load";
 
 interface BakedDB {
   exercises: {
@@ -546,13 +547,14 @@ export async function getUserPreferences(): Promise<UserPreferences> {
   return prefs ? normalizePreferences(prefs) : DEFAULT_PREFERENCES;
 }
 
-/** Older records (and backups) hold available equipment as free text; it's a tag list since v6. */
+/** Older records (and backups) hold available equipment as free text; it's a tag list since v6. Weight kits are new in 1.12. */
 export function normalizePreferences(prefs: UserPreferences): UserPreferences {
   const raw = prefs.availableEquipment as unknown;
   return {
     ...DEFAULT_PREFERENCES,
     ...prefs,
     availableEquipment: typeof raw === "string" ? parseEquipmentText(raw) : normalizeEquipment(raw),
+    weightKits: normalizeWeightKits(prefs.weightKits),
   };
 }
 

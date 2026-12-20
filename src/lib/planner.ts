@@ -1,7 +1,7 @@
 import type { Activity, Exercise, Readiness, Session, SessionSet, TargetUnit, UserPreferences } from "@/types";
 import { computeRecovery, statusForLoad, type MuscleRecovery, type RecoveryStatus } from "@/lib/recovery";
 import { computeProgression } from "@/lib/progression";
-import { DEFAULT_BAND_LEVEL, effectiveWeight, unitForLoadType } from "@/lib/load";
+import { buildableWeight, DEFAULT_BAND_LEVEL, effectiveWeight, unitForLoadType, weightsFor } from "@/lib/load";
 import { canDoWith } from "@/lib/equipment";
 import { getMuscleGroupLabel } from "@/lib/muscleGroups";
 
@@ -180,12 +180,14 @@ export function planItem(ctx: PlanContext, exercise: Exercise, role: PlanRole, r
   let sets = usual && !onlyRough ? Math.min(usual.sets.length, MAX_SETS) : 3;
   let reps = last ? last.targetReps : unit === "s" ? 1 : 10;
   let weight = last ? last.targetWeight : unit === "s" ? 30 : unit === "band" ? DEFAULT_BAND_LEVEL : null;
+  const weights = unit === "kg" ? weightsFor(exercise, ctx.data.prefs.weightKits) : null;
+  if (weights && weight != null && weight > 0) weight = buildableWeight(weight, weights);
   if (last && readiness !== "rough" && !onlyRough) {
     const recent = perfs.slice(0, 5).map((p) => ({
       sessionDate: p.date,
       sets: p.sets.map((s) => ({ setNumber: s.setNumber, actualReps: s.actualReps, actualWeight: s.actualWeight })),
     }));
-    const suggestion = computeProgression(recent, reps, weight, unit);
+    const suggestion = computeProgression(recent, reps, weight, unit, weights);
     if (suggestion) {
       reps = suggestion.suggestedReps;
       weight = suggestion.suggestedWeight;

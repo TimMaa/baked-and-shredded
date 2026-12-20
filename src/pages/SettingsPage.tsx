@@ -7,6 +7,7 @@ import { exportAllData, importData, getLastBackupAt } from "@/lib/dataTransfer";
 import * as db from "@/lib/db";
 import { libraryEquipment } from "@/lib/equipment";
 import { EquipmentPicker } from "@/components/workouts/EquipmentPicker";
+import { WeightKitEditor } from "@/components/workouts/WeightKitEditor";
 import { AnchorPicker } from "@/components/sessions/AnchorPicker";
 import { MIN_POOL, MAX_POOL, clearDraft } from "@/lib/planner";
 import type { Exercise, UserPreferences } from "@/types";
@@ -102,6 +103,24 @@ export function SettingsPage() {
           </p>
           {prefs && (
             <EquipmentPicker value={prefs.availableEquipment} options={libraryTags} onChange={(availableEquipment) => savePrefs({ availableEquipment })} />
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm">Weights</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-xs text-muted-foreground">
+            What your weights can be loaded to. Exercises tagged with the same equipment only step up to weights you can make, and add a rep once you're at your heaviest.
+          </p>
+          {prefs && (
+            <WeightKitEditor
+              value={prefs.weightKits ?? []}
+              tags={[...new Set([...libraryTags, ...prefs.availableEquipment])].sort()}
+              onChange={(weightKits) => savePrefs({ weightKits })}
+            />
           )}
         </CardContent>
       </Card>

@@ -141,4 +141,17 @@ export interface UserPreferences {
   anchorExerciseIds?: number[];
   /** Target time of a Session Plan in minutes (20, 30 or 45). */
   targetMinutes: number;
+  /** The user's weights, per Equipment tag (lib/load.ts). Missing before 1.12. */
+  weightKits?: WeightKit[];
+}
+
+/** Weights the user owns for one Equipment tag: fixed weights, and/or a handle loaded with plates in pairs. */
+export interface WeightKit {
+  equipment: string;
+  /** kg of the handle or bar; null = fixed weights only. */
+  handle: number | null;
+  /** Plate sizes in kg, loaded one per end. */
+  plates: number[];
+  /** Ready-made weights in kg. */
+  fixed: number[];
 }

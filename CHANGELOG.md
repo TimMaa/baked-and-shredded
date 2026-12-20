@@ -4,6 +4,11 @@ What changed in each release of Baked & Shredded, written for the person using i
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-20
+
+### Added
+- Weights in Settings: describe the weights you own for a piece of equipment, such as a dumbbell handle, the plates you load on it in pairs, and any fixed dumbbells, and see every weight you can make. Exercises with that equipment now only step up to those weights (7.5 → 10 kg instead of 8.5 kg), and add a rep once you're at your heaviest. A target set to a weight you can't make counts as the one just below it.
+
 ## [1.11.1] - 2026-12-13
 
 ### Fixed
@@ -158,7 +163,8 @@ Back up before updating: this version converts your data once (see Settings → 
 
 First versioned release.
 
-[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.11.1...HEAD
+[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.12.0...HEAD
+[1.12.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.11.1...v1.12.0
 [1.11.1]: https://github.com/TimMaa/baked-and-shredded/compare/v1.11.0...v1.11.1
 [1.11.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.9.0...v1.10.0

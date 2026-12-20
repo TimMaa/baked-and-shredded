@@ -11,7 +11,8 @@ export function usePreviousPerformance(
   exerciseId: number | null,
   targetReps: number,
   targetWeight: number | null,
-  targetUnit: TargetUnit
+  targetUnit: TargetUnit,
+  weights: number[] | null = null
 ) {
   const [previous, setPrevious] = useState<PreviousPerformance | null>(null);
   const [suggestion, setSuggestion] = useState<ProgressionSuggestion | null>(null);
@@ -40,12 +41,12 @@ export function usePreviousPerformance(
       if (cancelled) return;
 
       setPrevious(recentPerformances[0] ?? null);
-      setSuggestion(computeProgression(recentPerformances, targetReps, targetWeight, targetUnit));
+      setSuggestion(computeProgression(recentPerformances, targetReps, targetWeight, targetUnit, weights));
       setLoading(false);
     })();
 
     return () => { cancelled = true; };
-  }, [exerciseId, targetReps, targetWeight, targetUnit]);
+  }, [exerciseId, targetReps, targetWeight, targetUnit, weights?.join()]);
 
   return { previous, suggestion, loading };
 }

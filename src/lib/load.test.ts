@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatSet, inferLoadType, normalizeLoadData } from "./load";
+import { formatSet, inferLoadType, kitWeights, normalizeLoadData, normalizeWeightKits, weightsFor } from "./load";
 import type { Exercise, SessionSet, WorkoutExercise } from "@/types";
 
 const ex = (id: number, name: string, extra: Partial<Exercise> = {}) =>
@@ -64,4 +64,27 @@ it("formats bodyweight Sets without the stored body mass", () => {
   expect(formatSet("kg", 12, 72, "bodyweight")).toBe("12 reps · Bodyweight");
   expect(formatSet("kg", 10, 15, "weighted")).toBe("10 reps @ 15 kg");
   expect(formatSet("band", 15, 4)).toBe("15 reps · Heavy band");
+});
+
+describe("weight kits", () => {
+  const dumbbell = { equipment: "dumbbell", handle: 2.5, plates: [1.25, 2.5], fixed: [1, 2, 3] };
+
+  it("a handle loads plates in pairs, plus the fixed weights", () => {
+    expect(kitWeights(dumbbell).slice(0, 8)).toEqual([1, 2, 2.5, 3, 5, 7.5, 10, 12.5]);
+    expect(kitWeights({ equipment: "barbell", handle: 20, plates: [5], fixed: [] }).slice(0, 3)).toEqual([20, 30, 40]);
+    expect(kitWeights({ equipment: "kettlebell", handle: null, plates: [4], fixed: [8, 12] })).toEqual([8, 12]);
+  });
+
+  it("an Exercise uses the kits of its tags; untagged or empty uses all; no match means none", () => {
+    expect(weightsFor({ equipment: ["dumbbell", "bench"] }, [dumbbell])?.[4]).toBe(5);
+    expect(weightsFor({ equipment: null }, [dumbbell])?.[0]).toBe(1);
+    expect(weightsFor({ equipment: [] }, [dumbbell])?.[0]).toBe(1);
+    expect(weightsFor({ equipment: ["kettlebell"] }, [dumbbell])).toBeNull();
+  });
+
+  it("older or broken records are cleaned, not rejected", () => {
+    expect(normalizeWeightKits(undefined)).toEqual([]);
+    expect(normalizeWeightKits([{ equipment: "Dumbbells", handle: "2.5", plates: [2.5, -1, "x", 1.25], fixed: null }, { equipment: "" }, 3]))
+      .toEqual([{ equipment: "dumbbell", handle: 2.5, plates: [1.25, 2.5], fixed: [] }]);
+  });
 });

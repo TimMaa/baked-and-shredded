@@ -105,6 +105,12 @@ describe("buildPlan", () => {
     expect(planItem(ctx, exercises[6], "rotating")).toMatchObject({ sets: 3, targetReps: 10, targetWeight: 3, targetUnit: "band" });
     expect(planItem(ctx, exercises[0], "warmup")).toMatchObject({ sets: 1, targetReps: 1, targetWeight: 30, targetUnit: "s" });
   });
+
+  it("steps up to the next weight the Weight kit can make", () => {
+    const weightKits = [{ equipment: "dumbbell", handle: 2.5, plates: [1.25], fixed: [] }];
+    const ctx = planContext(data([session(1, 10, [2]), session(2, 8, [2])], { prefs: { ...prefs, weightKits } }));
+    expect(planItem(ctx, exercises[1], "anchor")).toMatchObject({ targetWeight: 12.5 });
+  });
 });
 
 describe("readiness", () => {

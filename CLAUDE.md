@@ -50,12 +50,12 @@ src/
     ExercisesPage.tsx     Exercise CRUD, AI classification, batch add, CSV import, load type
     WorkoutsPage.tsx      Workout list, AI Workout Generation, manual create/delete
     WorkoutDetailPage.tsx Workout editor (/library/workout/:id): exercises, inline param editing, reorder
-    SettingsPage.tsx      Settings (/settings): theme, available equipment (EquipmentPicker), Session Plan (warm-up, rest, Anchors), backup/import, storage status, version
+    SettingsPage.tsx      Settings (/settings): theme, available equipment (EquipmentPicker), Weight kits, Session Plan (warm-up, rest, Anchors), backup/import, storage status, version
 
   components/
     ui/                 shadcn components (generated, don't hand-edit)
     layout/             AppShell, BottomNav
-    workouts/           MuscleGroupSelector, MuscleGroupCoverage, ExerciseSelector, LoadInput (kg/s number or band level), EquipmentPicker (tag chips + free add)
+    workouts/           MuscleGroupSelector, MuscleGroupCoverage, ExerciseSelector, LoadInput (kg/s number or band level), EquipmentPicker (tag chips + free add), WeightKitEditor (Weight kits in Settings)
     sessions/           SessionStopwatch, SetAdjuster (± steppers for an adjusted Set), SessionPlanCard (plan list, edits, readiness check-in, first-use Anchor setup), AnchorPicker
 
   hooks/
@@ -78,13 +78,13 @@ src/
     recovery.ts         computeRecovery(): per-muscle fatigue from Sets + Activities (decay model, thresholds)
     planner.ts          Session Planner (ADR 0006): buildPlan(), alternatives(), repairPlan(), plateau(), time per Set, draft in localStorage
     recommendation.ts   rankWorkouts()/loadRankedWorkouts(): orders saved Workouts on Train (ADR 0003)
-    load.ts             Load type: formatLoad()/formatSet() (the one place loads become text), band levels, normalizeLoadData() for the v5 migration and import (ADR 0004)
+    load.ts             Load type: formatLoad()/formatSet() (the one place loads become text), band levels, normalizeLoadData() for the v5 migration and import (ADR 0004), Weight kits: weightsFor()/nextWeight()/buildableWeight() for weight steps
     equipment.ts        Equipment tags: normalizeEquipment() (lowercase singular, 'none' dropped), libraryEquipment(), canDoWith()
     gemini.ts           All Gemini calls via askJson() (see External APIs)
     dataTransfer.ts     Export/import all data as JSON
     utils.ts            cn() (clsx + tailwind-merge), local date helpers, calendarDaysAgo()
 
-  types/index.ts        Exercise, Workout, WorkoutExercise, Session, SessionSet, Activity, UserPreferences, LoadType, TargetUnit
+  types/index.ts        Exercise, Workout, WorkoutExercise, Session, SessionSet, Activity, UserPreferences, WeightKit, LoadType, TargetUnit
   sw/service-worker.ts  Workbox precaching, navigation route, skipWaiting on install (separate tsconfig)
 ```
 
@@ -96,7 +96,7 @@ src/
 
 **Inline editing**: Workout exercise parameters (sets/reps/weight/unit) are editable in-place via pencil icon on WorkoutDetailPage.
 
-**Data model**: IndexedDB version 8, 7 stores — `exercises`, `workouts`, `workoutExercises` (indexes: byWorkout, byExercise), `sessions` (indexes: byWorkout, byStartedAt), `sessionSets` (indexes: bySession, byExercise), `activities` (index: byPerformedAt), and `userPreferences` (available equipment as tags). Exercise `equipment` is a tag list, `null` when untagged; Exercise `noSuggest` keeps it out of rotation. Session `readiness` (rough/normal/fresh, null for older Sessions and saved Workouts) shapes the plan (ADR 0006). Workout `generatedAt` marks a Generated Workout: check Workouts only through `isTemplate()`/`isFrozen()` in `db.ts`, never `archivedAt` directly (ADR 0006). Session Plan settings (warm-up, Anchor pool, target time) and the rest time (`restTimerSeconds`) live in `userPreferences`. v6 dropped the never-written `personalRecords` store; older backups that carry it still import.
+**Data model**: IndexedDB version 8, 7 stores — `exercises`, `workouts`, `workoutExercises` (indexes: byWorkout, byExercise), `sessions` (indexes: byWorkout, byStartedAt), `sessionSets` (indexes: bySession, byExercise), `activities` (index: byPerformedAt), and `userPreferences` (available equipment as tags, Weight kits). Exercise `equipment` is a tag list, `null` when untagged; Exercise `noSuggest` keeps it out of rotation. Session `readiness` (rough/normal/fresh, null for older Sessions and saved Workouts) shapes the plan (ADR 0006). Workout `generatedAt` marks a Generated Workout: check Workouts only through `isTemplate()`/`isFrozen()` in `db.ts`, never `archivedAt` directly (ADR 0006). Session Plan settings (warm-up, Anchor pool, target time) and the rest time (`restTimerSeconds`) live in `userPreferences`. v6 dropped the never-written `personalRecords` store; older backups that carry it still import.
 
 **Routing**: React Router DOM v7, classic `BrowserRouter` + `Routes` + `Route`. No data routers, no loaders, no code splitting.
 
