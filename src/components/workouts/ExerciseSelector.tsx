@@ -23,7 +23,7 @@ export function ExerciseSelector({ exercises, onSelect, excludeIds = [] }: Exerc
   }, [exercises, query, excludeIds]);
 
   return (
-    <div className="relative">
+    <div>
       <div className="relative">
         <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
@@ -34,11 +34,15 @@ export function ExerciseSelector({ exercises, onSelect, excludeIds = [] }: Exerc
             setOpen(true);
           }}
           onFocus={() => setOpen(true)}
+          onBlur={() => setOpen(false)}
+          onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}
           className="pl-8"
         />
       </div>
       {open && filtered.length > 0 && (
-        <div className="absolute z-50 mt-1 max-h-48 w-full overflow-auto rounded-md border bg-popover p-1 shadow-md">
+        // In the page flow, not floating: Cards clip overflow, which cut a floating list off after an entry or two.
+        // mousedown keeps the focus in the field, so picking an entry doesn't close the list first.
+        <div className="mt-1 max-h-72 w-full overflow-auto rounded-md border bg-popover p-1 shadow-md" onMouseDown={(e) => e.preventDefault()}>
           {filtered.map((ex) => {
             const muscles = ratedMuscleGroups(ex.focusAreas).slice(0, 3);
             return (
@@ -67,7 +71,7 @@ export function ExerciseSelector({ exercises, onSelect, excludeIds = [] }: Exerc
         </div>
       )}
       {open && filtered.length === 0 && query.trim() && (
-        <div className="absolute z-50 mt-1 w-full rounded-md border bg-popover p-3 text-center text-sm text-muted-foreground shadow-md">
+        <div className="mt-1 w-full rounded-md border bg-popover p-3 text-center text-sm text-muted-foreground shadow-md">
           No exercises found
         </div>
       )}

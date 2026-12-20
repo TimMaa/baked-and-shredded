@@ -1,5 +1,5 @@
 import { NavLink } from "react-router-dom";
-import { CalendarCheck, Play, TrendingUp, BookOpen } from "lucide-react";
+import { CalendarCheck, Play, TrendingUp, BookOpen, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const links = [
@@ -7,6 +7,7 @@ const links = [
   { to: "/train", icon: Play, label: "Train" },
   { to: "/progress", icon: TrendingUp, label: "Progress" },
   { to: "/library", icon: BookOpen, label: "Library" },
+  { to: "/settings", icon: Settings, label: "Settings" },
 ];
 
 export function BottomNav() {

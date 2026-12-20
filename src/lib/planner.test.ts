@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { buildPlan, clearDraft, plateau, planContext, planItem, readDraft, repairPlan, saveDraft, secondsPerSet, type PlanData } from "./planner";
+import { buildPlan, clearDraft, planEquipment, plateau, planContext, planItem, readDraft, repairPlan, saveDraft, secondsPerSet, type PlanData } from "./planner";
 import type { Feedback, Exercise, Session, SessionSet, UserPreferences } from "@/types";
 
 const NOW = Date.parse("2026-12-13T12:00:00Z");
@@ -193,6 +193,21 @@ describe("feedback and comeback", () => {
     for (const set of h[0].sets) Object.assign(set, { targetWeight: 12.5, actualWeight: 12.5 });
     expect(planItem(planContext(data(h, { prefs: { ...prefs, weightKits } })), exercises[1], "anchor").targetWeight).toBe(10);
   });
+});
+
+it("plan equipment: tags of the planned Exercises, with the weights to have ready for kit tags", () => {
+  const weightKits = [{ equipment: "dumbbell", handle: 2.5, plates: [1.25], fixed: [] }];
+  const ctx = planContext(data([], { prefs: { ...prefs, weightKits } }));
+  const plan = {
+    targetMinutes: 30,
+    items: [
+      { exerciseId: 3, role: "anchor" as const, sets: 3, targetReps: 10, targetWeight: 20, targetUnit: "kg" as const }, // barbell, bench
+      { exerciseId: 2, role: "anchor" as const, sets: 3, targetReps: 10, targetWeight: 10, targetUnit: "kg" as const }, // no equipment
+    ],
+  };
+  expect(planEquipment(ctx, plan)).toEqual([{ tag: "barbell", weights: [] }, { tag: "bench", weights: [] }]);
+  const tagged = planContext(data([], { exercises: exercises.map((e) => (e.id === 2 ? { ...e, equipment: ["dumbbell"] } : e)), prefs: { ...prefs, weightKits } }));
+  expect(planEquipment(tagged, plan)).toEqual([{ tag: "barbell", weights: [] }, { tag: "bench", weights: [] }, { tag: "dumbbell", weights: [10] }]);
 });
 
 it("time per Set is the median over recent Sessions, 95 s without history", () => {

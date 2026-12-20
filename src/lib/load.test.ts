@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatSet, inferLoadType, kitWeights, normalizeLoadData, normalizeWeightKits, weightsFor } from "./load";
+import { formatSet, howToLoad, inferLoadType, kitWeights, normalizeLoadData, normalizeWeightKits, weightsFor } from "./load";
 import type { Exercise, SessionSet, WorkoutExercise } from "@/types";
 
 const ex = (id: number, name: string, extra: Partial<Exercise> = {}) =>
@@ -93,4 +93,23 @@ it("unilateral targets read per side", () => {
   expect(formatSet("kg", 10, 7.5, "weighted", true)).toBe("10 reps / side @ 7.5 kg");
   expect(formatSet("kg", 12, null, "bodyweight", true)).toBe("12 reps / side · Bodyweight");
   expect(formatSet("s", 1, 30, "timed", true)).toBe("30s / side");
+});
+
+describe("how to load a weight", () => {
+  const kits = [{ equipment: "dumbbell", handle: 2.5, plates: [1.25, 2.5], fixed: [1, 2, 3] }];
+  const db = { equipment: ["dumbbell"] };
+
+  it("fewest plates per end, or a fixed weight, or the bare handle", () => {
+    expect(howToLoad(7.5, db, kits)).toBe("2.5 per end");
+    expect(howToLoad(10, db, kits)).toBe("2.5 + 1.25 per end");
+    expect(howToLoad(15, db, kits)).toBe("2.5 + 2.5 + 1.25 per end");
+    expect(howToLoad(3, db, kits)).toBe("3 kg dumbbell");
+    expect(howToLoad(2.5, db, kits)).toBe("dumbbell handle only");
+  });
+
+  it("nothing when no kit makes it or applies", () => {
+    expect(howToLoad(8.5, db, kits)).toBeNull();
+    expect(howToLoad(10, { equipment: ["kettlebell"] }, kits)).toBeNull();
+    expect(howToLoad(10, db, [])).toBeNull();
+  });
 });

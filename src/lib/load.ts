@@ -204,3 +204,36 @@ export function previousWeight(kg: number, weights: number[]): number | null {
 export function nextWeight(kg: number, weights: number[]): number | null {
   return weights.find((w) => w > kg + 1e-9) ?? null;
 }
+
+/**
+ * How to make `kg` with the kits matching an Exercise: a fixed weight ("3 kg dumbbell") or the handle with the fewest
+ * plates per end ("2.5 + 1.25 per end", "handle only"). null when no kit makes it.
+ */
+export function howToLoad(kg: number, exercise: Pick<Exercise, "equipment"> | undefined, kits: WeightKit[] | undefined): string | null {
+  if (!exercise || !kits?.length || !(kg > 0)) return null;
+  const matching = !exercise.equipment?.length ? kits : kits.filter((k) => exercise.equipment!.includes(k.equipment));
+  const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
+  const fixed = matching.find((k) => k.fixed.some((w) => near(w, kg)));
+  if (fixed) return `${kg} kg ${fixed.equipment}`;
+  for (const kit of matching) {
+    if (kit.handle == null) continue;
+    const side = Math.round(((kg - kit.handle) * 100) / 2);
+    if (side < 0) continue;
+    if (side === 0) return `${kit.equipment} handle only`;
+    // Fewest plates per end, in units of 10 g; plates[i] = the last plate added to reach i.
+    const sizes = kit.plates.map((p) => Math.round(p * 100));
+    const count = new Array<number>(side + 1).fill(Infinity);
+    const last = new Array<number>(side + 1).fill(0);
+    count[0] = 0;
+    for (let i = 1; i <= side; i++) {
+      for (const p of sizes) {
+        if (p <= i && count[i - p] + 1 < count[i]) { count[i] = count[i - p] + 1; last[i] = p; }
+      }
+    }
+    if (count[side] === Infinity) continue;
+    const plates: number[] = [];
+    for (let i = side; i > 0; i -= last[i]) plates.push(last[i] / 100);
+    return `${plates.sort((a, b) => b - a).join(" + ")} per end`;
+  }
+  return null;
+}

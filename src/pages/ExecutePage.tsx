@@ -20,7 +20,7 @@ import {
 import { SessionStopwatch, formatStopwatchTime } from "@/components/sessions/SessionStopwatch";
 import * as db from "@/lib/db";
 import { calendarDaysAgo, cn } from "@/lib/utils";
-import { formatLoad, formatSet, weightsFor } from "@/lib/load";
+import { formatLoad, formatSet, howToLoad, weightsFor } from "@/lib/load";
 import { SetAdjuster } from "@/components/sessions/SetAdjuster";
 import { FEEDBACK, type Feedback, type Workout, type WorkoutExercise, type Exercise, type LoadType } from "@/types";
 import { Play, Square, Check, SlidersHorizontal, BarChart3, Shuffle, Sparkles, TrendingUp, Lightbulb, ChevronDown, ChevronUp, X } from "lucide-react";
@@ -401,6 +401,11 @@ export function ExecutePage() {
                 </>
               )}
             </div>
+
+            {activeSet.loadType === "weighted" && activeSet.targetUnit === "kg" && activeSet.targetWeight != null && (() => {
+              const load = howToLoad(activeSet.targetWeight, sp.exercise(activeSet.exerciseId), sp.ctx?.data.prefs.weightKits);
+              return load && <p className="-mt-1 text-center text-xs text-muted-foreground">Load: {load}</p>;
+            })()}
 
             {(previous || suggestion) && (
               <div className="rounded-md border bg-muted/30 px-3 py-2 space-y-1">

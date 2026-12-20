@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,7 +12,7 @@ import { getMuscleGroupLabel, createDefaultMuscleRatings } from "@/lib/muscleGro
 import { toLocalDateKey, localDateKeyToISO, calendarDaysAgo } from "@/lib/utils";
 import { exportAllData, getLastBackupAt } from "@/lib/dataTransfer";
 import * as gemini from "@/lib/gemini";
-import { Play, Settings, Plus, Clock, CheckCircle2, Loader2, X, Download } from "lucide-react";
+import { Play, Plus, Clock, CheckCircle2, Loader2, X, Download } from "lucide-react";
 import type { WeekDay } from "@/hooks/useDashboard";
 
 function RecoveryStatus({ recovery }: { recovery: MuscleRecovery[] }) {
@@ -147,20 +147,13 @@ export function HomePage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-primary">
-            Baked & Shredded
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            The right workout at the right time
-          </p>
-        </div>
-        <Link to="/settings">
-          <Button variant="ghost" size="icon-xs">
-            <Settings className="size-4" />
-          </Button>
-        </Link>
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight text-primary">
+          Baked & Shredded
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          The right workout at the right time
+        </p>
       </div>
 
       {showBackupReminder && (

@@ -463,6 +463,23 @@ export function rotationFocus(ctx: PlanContext, plan: SessionPlan): string[] {
   return [...emphasis.entries()].filter(([, v]) => v / total >= TARGET_SHARE).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([g]) => g);
 }
 
+/**
+ * Equipment a plan needs, sorted by tag, each with the target weights to have ready for tags that have a Weight kit
+ * (weighted items only). Untagged Exercises add nothing.
+ */
+export function planEquipment(ctx: PlanContext, plan: SessionPlan): { tag: string; weights: number[] }[] {
+  const kitTags = new Set((ctx.data.prefs.weightKits ?? []).map((k) => k.equipment));
+  const need = new Map<string, Set<number>>();
+  for (const item of plan.items) {
+    for (const tag of ctx.byId.get(item.exerciseId)?.equipment ?? []) {
+      const weights = need.get(tag) ?? new Set<number>();
+      if (item.targetUnit === "kg" && item.targetWeight && kitTags.has(tag)) weights.add(item.targetWeight);
+      need.set(tag, weights);
+    }
+  }
+  return [...need].sort(([a], [b]) => a.localeCompare(b)).map(([tag, w]) => ({ tag, weights: [...w].sort((a, b) => a - b) }));
+}
+
 /** The calculated one-line reason (Gemini may reword it). */
 export function describePlan(ctx: PlanContext, plan: SessionPlan): string {
   const anchors = plan.items.filter((i) => i.role === "anchor").map((i) => ctx.byId.get(i.exerciseId)?.name);

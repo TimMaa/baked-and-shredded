@@ -5,7 +5,7 @@ import { ExerciseSelector } from "@/components/workouts/ExerciseSelector";
 import { AnchorPicker } from "@/components/sessions/AnchorPicker";
 import type { SessionPlanState } from "@/hooks/useSessionPlan";
 import { READINESS } from "@/types";
-import { fatiguedMuscles, planMinutes, rotationFocus, MIN_POOL, MAX_POOL, TARGET_MINUTES, type PlanItem } from "@/lib/planner";
+import { fatiguedMuscles, planEquipment, planMinutes, rotationFocus, MIN_POOL, MAX_POOL, TARGET_MINUTES, type PlanItem } from "@/lib/planner";
 import { formatSet } from "@/lib/load";
 import { getMuscleGroupLabel } from "@/lib/muscleGroups";
 import * as gemini from "@/lib/gemini";
@@ -123,6 +123,7 @@ export function SessionPlanCard({ sp, editable, action }: { sp: SessionPlanState
   if (!sp.plan) return null;
   const { plan } = sp;
   const focus = rotationFocus(sp.ctx, plan);
+  const equipment = planEquipment(sp.ctx, plan);
 
   return (
     <Card>
@@ -178,6 +179,12 @@ export function SessionPlanCard({ sp, editable, action }: { sp: SessionPlanState
           <p className="text-sm">
             <span className="font-medium">Focus:</span> {focus.map(getMuscleGroupLabel).join(" · ")}{" "}
             <span className="text-muted-foreground">(freshest muscles)</span>
+          </p>
+        )}
+        {equipment.length > 0 && (
+          <p className="text-sm">
+            <span className="font-medium">Equipment:</span>{" "}
+            {equipment.map((e) => (e.weights.length ? `${e.tag} ${e.weights.join(" · ")} kg` : e.tag)).join(", ")}
           </p>
         )}
         <p className="text-sm text-muted-foreground">

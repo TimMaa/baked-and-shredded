@@ -54,9 +54,9 @@ src/
 
   components/
     ui/                 shadcn components (generated, don't hand-edit)
-    layout/             AppShell, BottomNav
-    workouts/           MuscleGroupSelector, MuscleGroupCoverage, ExerciseSelector, LoadInput (kg/s number or band level), EquipmentPicker (tag chips + free add), WeightKitEditor (Weight kits in Settings)
-    sessions/           SessionStopwatch (5 s get-ready countdown from zero), SetAdjuster (± steppers for an adjusted Set), SessionPlanCard (plan list, Focus, edits, readiness check-in, first-use Anchor setup), AnchorPicker
+    layout/             AppShell, BottomNav (Today, Train, Progress, Library, Settings)
+    workouts/           MuscleGroupSelector, MuscleGroupCoverage, ExerciseSelector (search list in the page flow: Cards clip overflow), LoadInput (kg/s number or band level), EquipmentPicker (tag chips + free add), WeightKitEditor (Weight kits in Settings)
+    sessions/           SessionStopwatch (5 s get-ready countdown from zero), SetAdjuster (± steppers for an adjusted Set), SessionPlanCard (plan list, Focus, Equipment, edits, readiness check-in, first-use Anchor setup), AnchorPicker
 
   hooks/
     useExercises.ts     CRUD for exercises
@@ -76,10 +76,10 @@ src/
     db.ts               IndexedDB singleton via `idb`, versioned migrations in `upgrade`; an older open copy reloads when a newer version needs the DB (`blocking`), a blocked one says so (`blocked`). All CRUD, getActiveSession(), createSession() (refuses a second Active Session), getRecentPerformances() (Exercise history), soft-delete (archive) for Workouts/Exercises with history
     muscleGroups.ts     13 muscle groups, 25-point budget, rating utilities
     recovery.ts         computeRecovery(): per-muscle fatigue from Sets + Activities (decay model, thresholds)
-    planner.ts          Session Planner (ADR 0006): buildPlan(), alternatives(), repairPlan(), plateau(), time per Set, comeback ramp, ↑/↓ change notes, draft in localStorage
+    planner.ts          Session Planner (ADR 0006): buildPlan(), alternatives(), repairPlan(), plateau(), time per Set, comeback ramp, ↑/↓ change notes, planEquipment(), draft in localStorage
     progression.ts      Adaptive targets (ADR 0007): computeProgression() from recent Performances + Feedback, stepUp()/stepDown(), rep range 8-12
     recommendation.ts   rankWorkouts()/loadRankedWorkouts(): orders saved Workouts on Train (ADR 0003)
-    load.ts             Load type: formatLoad()/formatSet() (the one place loads become text), band levels, normalizeLoadData() for the v5 migration and import (ADR 0004), Weight kits: weightsFor()/nextWeight()/buildableWeight() for weight steps
+    load.ts             Load type: formatLoad()/formatSet() (the one place loads become text), band levels, normalizeLoadData() for the v5 migration and import (ADR 0004), Weight kits: weightsFor()/nextWeight()/buildableWeight() for weight steps, howToLoad() (fewest plates per end)
     equipment.ts        Equipment tags: normalizeEquipment() (lowercase singular, 'none' dropped), libraryEquipment(), canDoWith()
     gemini.ts           All Gemini calls via askJson() (see External APIs)
     dataTransfer.ts     Export/import all data as JSON

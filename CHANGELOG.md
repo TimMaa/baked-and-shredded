@@ -4,6 +4,16 @@ What changed in each release of Baked & Shredded, written for the person using i
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-12-20
+
+### Added
+- Today's plan lists the equipment it needs, with the dumbbell weights to have ready, e.g. "Equipment: bench, dumbbell 7.5 · 10 kg".
+- Settings is now a tab in the bottom bar, reachable from every page. It replaces the small gear on Today.
+- During a set, a weight shows how to load it from your Weights setup, e.g. "Load: 2.5 + 1.25 per end" or "3 kg dumbbell".
+
+### Fixed
+- Exercise search showed only one or two results before the list was cut off. All results now show, scrolling after about seven.
+
 ## [1.14.1] - 2026-12-20
 
 ### Fixed
@@ -186,7 +196,8 @@ Back up before updating: this version converts your data once (see Settings → 
 
 First versioned release.
 
-[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.14.1...HEAD
+[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.15.0...HEAD
+[1.15.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.14.1...v1.15.0
 [1.14.1]: https://github.com/TimMaa/baked-and-shredded/compare/v1.14.0...v1.14.1
 [1.14.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.12.0...v1.13.0
