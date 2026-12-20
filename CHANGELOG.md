@@ -4,6 +4,17 @@ What changed in each release of Baked & Shredded, written for the person using i
 
 ## [Unreleased]
 
+## [1.17.0] - 2026-12-20
+
+### Added
+- Log again: your last 4 Activities show as chips under Log Activity on Today. One tap logs it now with the same minutes, with Undo right after; the pencil lets you change minutes or date first. No AI call, so it's instant and works offline.
+
+### Changed
+- Logging an Activity by a name you've used before reuses its muscle groups instead of asking the AI again.
+
+### Fixed
+- Muscle Recovery and the week strip update right after logging an Activity, instead of on the next visit.
+
 ## [1.16.0] - 2026-12-20
 
 ### Added
@@ -201,7 +212,8 @@ Back up before updating: this version converts your data once (see Settings → 
 
 First versioned release.
 
-[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.16.0...HEAD
+[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.17.0...HEAD
+[1.17.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.16.0...v1.17.0
 [1.16.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.14.1...v1.15.0
 [1.14.1]: https://github.com/TimMaa/baked-and-shredded/compare/v1.14.0...v1.14.1

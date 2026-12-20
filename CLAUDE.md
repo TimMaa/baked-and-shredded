@@ -42,7 +42,7 @@ src/
   index.css             Tailwind imports, theme tokens, light/dark variables
 
   pages/                Route-level components
-    HomePage.tsx          Today (/): Session Plan (read-only), active/last session, week strip, Muscle Recovery (BodyHeatmap), log Activity, backup reminder
+    HomePage.tsx          Today (/): Session Plan (read-only), active/last session, week strip, Muscle Recovery (BodyHeatmap), log Activity (Log again chips with Undo), backup reminder
     ExecutePage.tsx       Train (/train): edit and start the Session Plan, or a saved Workout (ranked), live session, auto-advance, exercise switch, stopwatch, Rest (full or switch rest, pick next on the Rest card), Feedback after an Exercise's last Set
     HistoryPage.tsx       Progress (/progress): PRs from Sets, sessions with drill-down, workout and deviation analytics
     ExerciseDrilldownPage.tsx Progress for one Exercise (/progress/exercise/:id)
@@ -69,7 +69,7 @@ src/
     useSessionPlan.ts   Today's Session Plan for Today and Train: draft, edits, Gemini reason, start as a Generated Workout
     useRecovery.ts      Muscle Recovery for Today (computeRecovery over stored data)
     useDashboard.ts     Today: active Session, last Session summary, week strip
-    useActivities.ts    Activity CRUD
+    useActivities.ts    Activity CRUD, recentActivities() (Log again chips)
     useHistory.ts       Session history, workout analytics, exercise deviation analytics
     usePWA.ts           Install prompt, update detection and checks, Access sign-in prompt, online/offline (ADR 0005)
 
@@ -138,7 +138,7 @@ OxLint (not ESLint). Config in `.oxlintrc.json`. No formatter, no pre-commit hoo
 
 ## Testing
 
-Vitest: IndexedDB logic (`db.test.ts`, `db.migration.test.ts`, `dataTransfer.test.ts`) and pure logic (`load`, `equipment`, `planner`, `recovery`, `recommendation`, `utils`, `progression` via `hooks/usePreviousPerformance.test.ts`). Config in `vitest.config.ts`. This isn't a blanket "write tests" mandate, just infrastructure for testing IndexedDB logic against `fake-indexeddb` when a seam calls for it.
+Vitest: IndexedDB logic (`db.test.ts`, `db.migration.test.ts`, `dataTransfer.test.ts`) and pure logic (`load`, `equipment`, `planner`, `recovery`, `recommendation`, `utils`, `progression` via `hooks/usePreviousPerformance.test.ts`, `recentActivities` via `hooks/useActivities.test.ts`). Config in `vitest.config.ts`. This isn't a blanket "write tests" mandate, just infrastructure for testing IndexedDB logic against `fake-indexeddb` when a seam calls for it.
 
 ## PWA
 

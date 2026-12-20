@@ -8,12 +8,13 @@ import { useSessionPlan } from "@/hooks/useSessionPlan";
 import { SessionPlanCard } from "@/components/sessions/SessionPlanCard";
 import { useRecovery } from "@/hooks/useRecovery";
 import { BodyHeatmap } from "@/components/recovery/BodyHeatmap";
-import { useActivities } from "@/hooks/useActivities";
-import { createDefaultMuscleRatings } from "@/lib/muscleGroups";
+import { useActivities, recentActivities } from "@/hooks/useActivities";
+import { createDefaultMuscleRatings, totalMusclePoints } from "@/lib/muscleGroups";
 import { toLocalDateKey, localDateKeyToISO, calendarDaysAgo } from "@/lib/utils";
 import { exportAllData, getLastBackupAt } from "@/lib/dataTransfer";
 import * as gemini from "@/lib/gemini";
-import { Play, Plus, Clock, CheckCircle2, Loader2, X, Download } from "lucide-react";
+import { Play, Plus, Clock, CheckCircle2, Loader2, X, Download, Pencil, RotateCcw } from "lucide-react";
+import type { Activity } from "@/types";
 import type { WeekDay } from "@/hooks/useDashboard";
 
 function WeekStrip({ days }: { days: WeekDay[] }) {
@@ -51,10 +52,12 @@ const BACKUP_REMINDER_DAYS = 14;
 
 export function HomePage() {
   const navigate = useNavigate();
-  const { activeSession, lastSession, weekDays, loading } = useDashboard();
+  const { activeSession, lastSession, weekDays, loading, refresh: refreshDashboard } = useDashboard();
   const sp = useSessionPlan();
-  const { recovery, loading: recoveryLoading } = useRecovery();
-  const { create: createActivity, refresh: refreshActivities } = useActivities();
+  const { recovery, loading: recoveryLoading, refresh: refreshRecovery } = useRecovery();
+  const { activities, create: createActivity, remove: removeActivity } = useActivities();
+  const recent = recentActivities(activities);
+  const [justLogged, setJustLogged] = useState<{ id: number; label: string } | null>(null);
 
   const [showLogActivity, setShowLogActivity] = useState(false);
   const [activityAiError, setActivityAiError] = useState("");
@@ -71,13 +74,45 @@ export function HomePage() {
     if ((await exportAllData()) !== "cancelled") setLastBackup(getLastBackupAt());
   };
 
+  // A logged Activity changes Muscle Recovery and the week strip too.
+  const afterActivityChange = () => Promise.all([refreshRecovery(), refreshDashboard()]);
+
+  /** One tap: log a recent Activity again now, same minutes and Focus Areas, no Gemini call. */
+  const logAgain = async (a: Activity) => {
+    const id = await createActivity({
+      name: a.name, durationMinutes: a.durationMinutes, muscleGroups: a.muscleGroups,
+      performedAt: new Date().toISOString(), notes: null,
+    });
+    setJustLogged({ id, label: `${a.name} · ${a.durationMinutes} min` });
+    await afterActivityChange();
+  };
+
+  const undoLogAgain = async () => {
+    if (!justLogged) return;
+    await removeActivity(justLogged.id);
+    setJustLogged(null);
+    await afterActivityChange();
+  };
+
+  /** Pencil on a chip: the form, filled in, to change minutes or date before logging. */
+  const editBeforeLogging = (a: Activity) => {
+    setActivityName(a.name);
+    setActivityDuration(String(a.durationMinutes));
+    setActivityDate(toLocalDateKey(new Date()));
+    setShowLogActivity(true);
+  };
+
   const handleLogActivity = async () => {
     if (!activityName.trim() || !activityDuration.trim()) return;
     setSavingActivity(true);
 
+    // A name logged before reuses its classification; only new names (or unclassified ones) ask Gemini.
+    const known = recent.find((a) => a.name.trim().toLowerCase() === activityName.trim().toLowerCase());
     let muscleGroups = createDefaultMuscleRatings();
     setActivityAiError("");
-    if (gemini.isConfigured()) {
+    if (known && totalMusclePoints(known.muscleGroups) > 0) {
+      muscleGroups = known.muscleGroups;
+    } else if (gemini.isConfigured()) {
       try {
         muscleGroups = await gemini.classifyActivity(activityName.trim());
       } catch (e) {
@@ -99,7 +134,8 @@ export function HomePage() {
     setActivityDate(toLocalDateKey(new Date()));
     setShowLogActivity(false);
     setSavingActivity(false);
-    await refreshActivities();
+    setJustLogged(null);
+    await afterActivityChange();
   };
 
   if (loading) {
@@ -183,6 +219,28 @@ export function HomePage() {
           </Button>
         </div>
         {activityAiError && <p role="alert" className="text-xs text-destructive">{activityAiError}</p>}
+        {recent.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {recent.map((a) => (
+              <div key={a.id} className="flex items-center rounded-full border border-border bg-card text-xs">
+                <button type="button" onClick={() => logAgain(a)} className="flex min-h-9 items-center gap-1 py-1 pl-3 pr-1.5" aria-label={`Log ${a.name}, ${a.durationMinutes} min, now`}>
+                  <Plus className="size-3" /> {a.name} <span className="text-muted-foreground">{a.durationMinutes} min</span>
+                </button>
+                <button type="button" onClick={() => editBeforeLogging(a)} className="flex min-h-9 items-center border-l border-border py-1 pl-1.5 pr-2.5 text-muted-foreground" aria-label={`Edit ${a.name} before logging`}>
+                  <Pencil className="size-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        {justLogged && (
+          <p className="flex items-center gap-2 text-xs text-muted-foreground" aria-live="polite">
+            <CheckCircle2 className="size-3.5 text-success" /> Logged {justLogged.label}
+            <button type="button" onClick={undoLogAgain} className="flex items-center gap-1 py-1 font-medium text-foreground underline underline-offset-2">
+              <RotateCcw className="size-3" /> Undo
+            </button>
+          </p>
+        )}
         {showLogActivity && (
           <Card size="sm">
             <CardContent className="space-y-2 pt-3">

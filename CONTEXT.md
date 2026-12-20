@@ -123,6 +123,9 @@ The best recorded value (weight, reps, or time) for a given Exercise, tied to th
 A freeform physical activity log entry (e.g. a run, a football game) outside the Workout/Session system — name, duration, muscle groups worked, and when it happened. Has no plan, no targets, and no Expected/Deviation tracking, unlike a Session.
 _Avoid_: Session, workout (an Activity is deliberately unstructured)
 
+**Log again**:
+Today shows the last 4 distinct Activities (by name) as chips. One tap logs that Activity now with its last duration and Focus Areas, with Undo; the pencil opens the form filled in to change minutes or date first. A name that was logged before reuses its classification instead of asking Gemini again.
+
 ### Muscle tracking
 
 **Focus Areas** (Muscle Ratings):
@@ -146,4 +149,4 @@ _Avoid_: Workout Recommendation
 AI-assisted estimation of an Exercise's description, form tip, and Focus Areas from just its name.
 
 **Activity Classification**:
-AI-assisted estimation of an Activity's Focus Areas from just its name.
+AI-assisted estimation of an Activity's Focus Areas from just its name. Only for names not logged before (see Log again).
