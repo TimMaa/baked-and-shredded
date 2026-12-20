@@ -426,7 +426,7 @@ export function ExercisesPage() {
                 checked={unilateral}
                 onChange={(e) => setUnilateral(e.target.checked)}
               />
-              Unilateral — a set is one rep on each side
+              One side at a time — reps are per side, both sides = 1 set
             </label>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={noSuggest} onChange={(e) => setNoSuggest(e.target.checked)} />
@@ -484,7 +484,7 @@ export function ExercisesPage() {
                     {ex.name}
                     <Badge variant="outline" className="text-[10px] font-normal">{LOAD_TYPE_LABELS[ex.loadType]}</Badge>
                     {ex.unilateral && (
-                      <Badge variant="outline" className="text-[10px] font-normal">Each side</Badge>
+                      <Badge variant="outline" className="text-[10px] font-normal">Per side</Badge>
                     )}
                     {ex.noSuggest && (
                       <Badge variant="outline" className="text-[10px] font-normal">Not suggested</Badge>

@@ -4,6 +4,11 @@ What changed in each release of Baked & Shredded, written for the person using i
 
 ## [Unreleased]
 
+## [1.14.1] - 2026-12-20
+
+### Fixed
+- One-side-at-a-time exercises now say plainly what a set is: targets read "10 reps / side" (on the plan, in workouts and during a session), and the session says "Do both sides, then confirm once". It used to say "Each side counts as this set".
+
 ## [1.14.0] - 2026-12-20
 
 ### Added
@@ -181,7 +186,8 @@ Back up before updating: this version converts your data once (see Settings → 
 
 First versioned release.
 
-[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.14.0...HEAD
+[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.14.1...HEAD
+[1.14.1]: https://github.com/TimMaa/baked-and-shredded/compare/v1.14.0...v1.14.1
 [1.14.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.11.1...v1.12.0

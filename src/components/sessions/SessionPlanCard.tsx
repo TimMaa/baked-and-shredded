@@ -57,7 +57,7 @@ function ItemRow({ sp, item, index, editable }: { sp: SessionPlanState; item: Pl
           <span className="text-sm font-medium">{e?.name ?? "Unknown"}</span>
         </span>
         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-          {item.sets} × {formatSet(item.targetUnit, item.targetReps, item.targetWeight, e?.loadType)}
+          {item.sets} × {formatSet(item.targetUnit, item.targetReps, item.targetWeight, e?.loadType, e?.unilateral)}
         </span>
       </button>
       {item.change && (

@@ -33,12 +33,16 @@ export function formatLoad(unit: TargetUnit, weight: number | null, loadType?: L
   return loadType === "weighted" ? "No target weight" : "Bodyweight";
 }
 
-/** A whole target or logged Set: "10 reps @ 15 kg", "12 reps · Bodyweight", "45s", "15 reps · Medium band". */
-export function formatSet(unit: TargetUnit, reps: number, weight: number | null, loadType?: LoadType): string {
-  if (unit === "s") return formatLoad(unit, weight);
+/**
+ * A whole target or logged Set: "10 reps @ 15 kg", "12 reps · Bodyweight", "45s", "15 reps · Medium band".
+ * Unilateral: reps or seconds are per side, "10 reps / side @ 7.5 kg", "30s / side" (both sides make one Set).
+ */
+export function formatSet(unit: TargetUnit, reps: number, weight: number | null, loadType?: LoadType, unilateral = false): string {
+  const side = unilateral ? " / side" : "";
+  if (unit === "s") return formatLoad(unit, weight) + side;
   const load = formatLoad(unit, weight, loadType);
   const w = effectiveWeight(loadType, unit, weight);
-  return unit === "kg" && w != null && w > 0 ? `${reps} reps @ ${load}` : `${reps} reps · ${load}`;
+  return unit === "kg" && w != null && w > 0 ? `${reps} reps${side} @ ${load}` : `${reps} reps${side} · ${load}`;
 }
 
 // --- Migration: infer each Exercise's load type (DB v5, also run on import). Never rewrites logged Sets. ---

@@ -185,7 +185,7 @@ export function WorkoutDetailPage() {
                 </p>
                 {selectedExercise.unilateral && (
                   <p className="text-xs text-muted-foreground">
-                    Unilateral — a set is one rep on each side.
+                    One side at a time: reps are per side, and both sides together are one set.
                   </p>
                 )}
                 <div className="grid grid-cols-2 gap-2">
@@ -244,8 +244,7 @@ export function WorkoutDetailPage() {
                 {editingExId !== we.id && (
                   <p className="text-xs text-muted-foreground">
                     {we.sets} sets &times;{" "}
-                    {formatSet(we.targetUnit, we.targetReps, we.targetWeight, we.loadType)}
-                    {we.unilateral && " · each side"}
+                    {formatSet(we.targetUnit, we.targetReps, we.targetWeight, we.loadType, we.unilateral)}
                   </p>
                 )}
               </div>

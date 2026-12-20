@@ -88,3 +88,9 @@ describe("weight kits", () => {
       .toEqual([{ equipment: "dumbbell", handle: 2.5, plates: [1.25, 2.5], fixed: [] }]);
   });
 });
+
+it("unilateral targets read per side", () => {
+  expect(formatSet("kg", 10, 7.5, "weighted", true)).toBe("10 reps / side @ 7.5 kg");
+  expect(formatSet("kg", 12, null, "bodyweight", true)).toBe("12 reps / side · Bodyweight");
+  expect(formatSet("s", 1, 30, "timed", true)).toBe("30s / side");
+});

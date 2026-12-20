@@ -386,15 +386,15 @@ export function ExecutePage() {
                 Set {activeSet.setNumber}
               </p>
               {activeSet.unilateral && (
-                <p className="text-xs text-muted-foreground">Each side counts as this set</p>
+                <p className="text-xs text-muted-foreground">Do both sides, then confirm once</p>
               )}
             </div>
             <div className="flex justify-center gap-3">
               {activeSet.targetUnit === "s" ? (
-                <Badge variant="secondary">{formatLoad("s", activeSet.targetWeight)}</Badge>
+                <Badge variant="secondary">{formatLoad("s", activeSet.targetWeight)}{activeSet.unilateral && " / side"}</Badge>
               ) : (
                 <>
-                  <Badge variant="secondary">{activeSet.targetReps} reps</Badge>
+                  <Badge variant="secondary">{activeSet.targetReps} reps{activeSet.unilateral && " / side"}</Badge>
                   <Badge variant={formatLoad(activeSet.targetUnit, activeSet.targetWeight, activeSet.loadType) === "No target weight" ? "outline" : "secondary"}>
                     {formatLoad(activeSet.targetUnit, activeSet.targetWeight, activeSet.loadType)}
                   </Badge>
@@ -406,13 +406,13 @@ export function ExecutePage() {
               <div className="rounded-md border bg-muted/30 px-3 py-2 space-y-1">
                 {previous && (
                   <p className="text-xs text-muted-foreground">
-                    Last time: {previous.sets.map((s) => formatSet(activeSet.targetUnit, s.actualReps, s.actualWeight, activeSet.loadType)).join(", ")}
+                    Last time: {previous.sets.map((s) => formatSet(activeSet.targetUnit, s.actualReps, s.actualWeight, activeSet.loadType, activeSet.unilateral)).join(", ")}
                   </p>
                 )}
                 {suggestion && (
                   <p className="text-xs font-medium text-primary flex items-center gap-1">
                     <TrendingUp className="size-3" />
-                    Try: {formatSet(activeSet.targetUnit, suggestion.suggestedReps, suggestion.suggestedWeight, activeSet.loadType)}
+                    Try: {formatSet(activeSet.targetUnit, suggestion.suggestedReps, suggestion.suggestedWeight, activeSet.loadType, activeSet.unilateral)}
                     <span className="text-muted-foreground font-normal">— {suggestion.reason}</span>
                   </p>
                 )}
