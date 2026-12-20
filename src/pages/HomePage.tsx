@@ -6,50 +6,15 @@ import { Input } from "@/components/ui/input";
 import { useDashboard } from "@/hooks/useDashboard";
 import { useSessionPlan } from "@/hooks/useSessionPlan";
 import { SessionPlanCard } from "@/components/sessions/SessionPlanCard";
-import { useRecovery, type MuscleRecovery } from "@/hooks/useRecovery";
+import { useRecovery } from "@/hooks/useRecovery";
+import { BodyHeatmap } from "@/components/recovery/BodyHeatmap";
 import { useActivities } from "@/hooks/useActivities";
-import { getMuscleGroupLabel, createDefaultMuscleRatings } from "@/lib/muscleGroups";
+import { createDefaultMuscleRatings } from "@/lib/muscleGroups";
 import { toLocalDateKey, localDateKeyToISO, calendarDaysAgo } from "@/lib/utils";
 import { exportAllData, getLastBackupAt } from "@/lib/dataTransfer";
 import * as gemini from "@/lib/gemini";
 import { Play, Plus, Clock, CheckCircle2, Loader2, X, Download } from "lucide-react";
 import type { WeekDay } from "@/hooks/useDashboard";
-
-function RecoveryStatus({ recovery }: { recovery: MuscleRecovery[] }) {
-  const worked = recovery.filter((r) => r.hoursSinceWorked !== null);
-  if (worked.length === 0) {
-    return (
-      <p className="text-sm text-muted-foreground text-center py-2">
-        No recent training data — all muscle groups are fresh
-      </p>
-    );
-  }
-
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      {recovery.map((r) => {
-        if (r.hoursSinceWorked === null) return null;
-        const colorClass =
-          r.status === "fresh"
-            ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400"
-            : r.status === "recovering"
-              ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400"
-              : "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400";
-        const hours = Math.round(r.hoursSinceWorked);
-        const label = hours < 24 ? `${hours}h` : `${Math.round(hours / 24)}d`;
-        return (
-          <span
-            key={r.group}
-            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${colorClass}`}
-          >
-            {getMuscleGroupLabel(r.group)}
-            <span className="opacity-70">{label}</span>
-          </span>
-        );
-      })}
-    </div>
-  );
-}
 
 function WeekStrip({ days }: { days: WeekDay[] }) {
   const trainedCount = days.filter((d) => d.hasWorkout || d.hasActivity).length;
@@ -202,7 +167,7 @@ export function HomePage() {
         {recoveryLoading ? (
           <Loader2 className="size-4 animate-spin text-muted-foreground" />
         ) : (
-          <RecoveryStatus recovery={recovery} />
+          <BodyHeatmap recovery={recovery} />
         )}
       </div>
 

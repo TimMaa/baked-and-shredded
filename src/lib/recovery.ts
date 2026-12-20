@@ -10,6 +10,8 @@ export interface MuscleRecovery {
   /** Remaining fatigue: sum of (Focus Area rating × sets) decayed over time. */
   load: number;
   status: RecoveryStatus;
+  /** Exercises and Activities that worked it within the window, most recent first (at most 3). */
+  sources: string[];
 }
 
 // ponytail: fixed half-life and thresholds for every muscle group. Tune here if recovery
@@ -41,8 +43,9 @@ export function computeRecovery({ sessions, sets, exercises, activities, now = D
   const exerciseById = new Map(exercises.map((e) => [e.id!, e]));
   const load = new Map<string, number>();
   const lastWorked = new Map<string, number>();
+  const sources = new Map<string, Map<string, number>>(); // group → name → latest time
 
-  const add = (ratings: Record<string, number>, time: number, multiplier: number) => {
+  const add = (ratings: Record<string, number>, time: number, multiplier: number, name: string) => {
     const hours = (now - time) / 3600000;
     if (hours < 0 || hours > WINDOW_HOURS) return;
     const decay = Math.pow(0.5, hours / HALF_LIFE_HOURS);
@@ -50,17 +53,20 @@ export function computeRecovery({ sessions, sets, exercises, activities, now = D
       if (rating <= 0) continue;
       load.set(group, (load.get(group) ?? 0) + rating * multiplier * decay);
       lastWorked.set(group, Math.max(lastWorked.get(group) ?? 0, time));
+      const names = sources.get(group) ?? new Map<string, number>();
+      names.set(name, Math.max(names.get(name) ?? 0, time));
+      sources.set(group, names);
     }
   };
 
   for (const set of sets) {
     const exercise = exerciseById.get(set.exerciseId);
     if (!exercise || !completed.has(set.sessionId)) continue;
-    add(exercise.focusAreas, new Date(set.completedAt).getTime(), 1);
+    add(exercise.focusAreas, new Date(set.completedAt).getTime(), 1, exercise.name);
   }
   for (const activity of activities) {
     const minutes = Math.min(activity.durationMinutes, ACTIVITY_MAX_MINUTES);
-    add(activity.muscleGroups, new Date(activity.performedAt).getTime(), minutes / ACTIVITY_MINUTES_PER_SET);
+    add(activity.muscleGroups, new Date(activity.performedAt).getTime(), minutes / ACTIVITY_MINUTES_PER_SET, activity.name);
   }
 
   return ALL_MUSCLE_GROUPS.map((group) => {
@@ -71,6 +77,7 @@ export function computeRecovery({ sessions, sets, exercises, activities, now = D
       hoursSinceWorked: last === undefined ? null : (now - last) / 3600000,
       load: l,
       status: statusForLoad(l),
+      sources: [...(sources.get(group) ?? [])].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name]) => name),
     };
   });
 }

@@ -42,7 +42,7 @@ src/
   index.css             Tailwind imports, theme tokens, light/dark variables
 
   pages/                Route-level components
-    HomePage.tsx          Today (/): Session Plan (read-only), active/last session, week strip, Muscle Recovery, log Activity, backup reminder
+    HomePage.tsx          Today (/): Session Plan (read-only), active/last session, week strip, Muscle Recovery (BodyHeatmap), log Activity, backup reminder
     ExecutePage.tsx       Train (/train): edit and start the Session Plan, or a saved Workout (ranked), live session, auto-advance, exercise switch, stopwatch, Rest (full or switch rest, pick next on the Rest card), Feedback after an Exercise's last Set
     HistoryPage.tsx       Progress (/progress): PRs from Sets, sessions with drill-down, workout and deviation analytics
     ExerciseDrilldownPage.tsx Progress for one Exercise (/progress/exercise/:id)
@@ -56,6 +56,7 @@ src/
     ui/                 shadcn components (generated, don't hand-edit)
     layout/             AppShell, BottomNav (Today, Train, Progress, Library, Settings)
     workouts/           MuscleGroupSelector, MuscleGroupCoverage, ExerciseSelector (search list in the page flow: Cards clip overflow), LoadInput (kg/s number or band level), EquipmentPicker (tag chips + free add), WeightKitEditor (Weight kits in Settings)
+    recovery/           BodyHeatmap (anatomical front/back SVG coloured by Muscle Recovery, tap for detail), bodyPaths.ts (generated muscle paths from react-native-body-highlighter, MIT)
     sessions/           SessionStopwatch (5 s get-ready countdown from zero), SetAdjuster (± steppers for an adjusted Set), SessionPlanCard (plan list, Focus, Equipment, edits, readiness check-in, first-use Anchor setup), AnchorPicker
 
   hooks/
@@ -75,7 +76,7 @@ src/
   lib/
     db.ts               IndexedDB singleton via `idb`, versioned migrations in `upgrade`; an older open copy reloads when a newer version needs the DB (`blocking`), a blocked one says so (`blocked`). All CRUD, getActiveSession(), createSession() (refuses a second Active Session), getRecentPerformances() (Exercise history), soft-delete (archive) for Workouts/Exercises with history
     muscleGroups.ts     13 muscle groups, 25-point budget, rating utilities
-    recovery.ts         computeRecovery(): per-muscle fatigue from Sets + Activities (decay model, thresholds)
+    recovery.ts         computeRecovery(): per-muscle fatigue from Sets + Activities (decay model, thresholds), with the names that worked each muscle
     planner.ts          Session Planner (ADR 0006): buildPlan(), alternatives(), repairPlan(), plateau(), time per Set, comeback ramp, ↑/↓ change notes, planEquipment(), draft in localStorage
     progression.ts      Adaptive targets (ADR 0007): computeProgression() from recent Performances + Feedback, stepUp()/stepDown(), rep range 8-12
     recommendation.ts   rankWorkouts()/loadRankedWorkouts(): orders saved Workouts on Train (ADR 0003)

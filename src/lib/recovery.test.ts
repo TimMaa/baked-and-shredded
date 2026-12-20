@@ -55,6 +55,12 @@ describe("computeRecovery", () => {
     expect(recoveryOf("Quads", [], [football]).status).toBe("fatigued");
   });
 
+  it("names what worked a muscle, most recent first", () => {
+    const football: Activity = { id: 1, name: "Football", durationMinutes: 60, muscleGroups: { Quads: 4 }, performedAt: new Date(NOW - 50 * H).toISOString(), notes: null };
+    expect(recoveryOf("Quads", [session(26, squat.id!, 2), session(2, calfRaise.id!, 1)], [football]).sources).toEqual(["ex2", "ex1", "Football"]);
+    expect(recoveryOf("Quads", []).sources).toEqual([]);
+  });
+
   it("ignores Sets from Sessions that aren't completed", () => {
     const active = session(1, squat.id!, 4);
     active.s.completedAt = null;

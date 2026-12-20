@@ -4,6 +4,11 @@ What changed in each release of Baked & Shredded, written for the person using i
 
 ## [Unreleased]
 
+## [1.16.0] - 2026-12-20
+
+### Added
+- Recovery on Today is now an anatomical body figure, front and back, with every muscle colored fresh, recovering or fatigued. Tap a muscle, or its name in the line below, to see when it was last worked and by what, e.g. "Quads: recovering · worked 1 day ago (Lunge, Football)". Small muscles take taps a little beyond their edge. It replaces the list of muscle chips.
+
 ## [1.15.0] - 2026-12-20
 
 ### Added
@@ -196,7 +201,8 @@ Back up before updating: this version converts your data once (see Settings → 
 
 First versioned release.
 
-[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.15.0...HEAD
+[Unreleased]: https://github.com/TimMaa/baked-and-shredded/compare/v1.16.0...HEAD
+[1.16.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.14.1...v1.15.0
 [1.14.1]: https://github.com/TimMaa/baked-and-shredded/compare/v1.14.0...v1.14.1
 [1.14.0]: https://github.com/TimMaa/baked-and-shredded/compare/v1.13.0...v1.14.0

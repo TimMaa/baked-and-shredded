@@ -4,7 +4,7 @@ import { calendarDaysAgo } from "./utils";
 import type { MuscleRecovery } from "./recovery";
 
 const recovery = (statuses: Record<string, MuscleRecovery["status"]>): MuscleRecovery[] =>
-  Object.entries(statuses).map(([group, status]) => ({ group, status, load: 0, hoursSinceWorked: null }));
+  Object.entries(statuses).map(([group, status]) => ({ group, status, load: 0, hoursSinceWorked: null, sources: [] }));
 
 const legs: WorkoutCandidate = { id: 1, name: "Legs", exercises: [{ focusAreas: { Quads: 5, Glutes: 4 }, sets: 4 }], lastDoneDaysAgo: 2 };
 const upper: WorkoutCandidate = { id: 2, name: "Upper", exercises: [{ focusAreas: { Chest: 5, Triceps: 3 }, sets: 4 }], lastDoneDaysAgo: 2 };

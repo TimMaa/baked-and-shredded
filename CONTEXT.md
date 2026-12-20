@@ -130,7 +130,7 @@ A per-muscle-group intensity rating (0-5, 0 = not involved, 5 = primary mover/he
 _Avoid_: muscle groups (that's the set of possible keys; Focus Areas is the rated mapping)
 
 **Muscle Recovery**:
-Per muscle group, the remaining fatigue (load) from the last 7 days: every Set adds its Exercise's Focus Area rating, every Activity adds rating × duration / 30 min, and the total halves every 24 h. A muscle group is *fatigued* at a load of 8 or more, *recovering* from 3 to 8, and *fresh* below 3.
+Per muscle group, the remaining fatigue (load) from the last 7 days: every Set adds its Exercise's Focus Area rating, every Activity adds rating × duration / 30 min, and the total halves every 24 h. A muscle group is *fatigued* at a load of 8 or more, *recovering* from 3 to 8, and *fresh* below 3. Today shows it as a **body heatmap**: front and back figures with each muscle group coloured by status; tapping one (or its name in the summary line) names its status, when it was last worked and by which Exercises or Activities (the most recent 3).
 
 ### AI coaching
 
